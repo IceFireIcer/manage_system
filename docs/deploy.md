@@ -39,10 +39,25 @@ sudo apt-get update && sudo apt-get install -y docker-compose-plugin
 git clone https://github.com/IceFireIcer/manage_system.git
 cd manage_system
 
-# 自动生成 .env 与全部生产密钥（MYSQL_*_PASSWORD、JWT_SECRET_KEY、SETTINGS_ENCRYPTION_KEY）
-./scripts/init-env.sh
-# 已存在 .env 时只补齐空值/占位值，不会覆盖已配置的密钥；生成后请妥善备份 .env
+# 方式 A（推荐，不执行任何仓库脚本）：仅首次创建 .env 并生成全部生产密钥
+if [ ! -f .env ]; then
+  cp .env.example .env
+  for key in MYSQL_ROOT_PASSWORD MYSQL_APP_PASSWORD MYSQL_MIGRATE_PASSWORD MYSQL_BACKUP_PASSWORD; do
+    sed -i "s|^${key}=.*|${key}=$(openssl rand -hex 16)|" .env
+  done
+  for key in JWT_SECRET_KEY SETTINGS_ENCRYPTION_KEY; do
+    sed -i "s|^${key}=.*|${key}=$(openssl rand -hex 32)|" .env
+  done
+  chmod 600 .env
+fi
+# 生成后请妥善备份 .env；数据库数据卷初始化后不要重新生成这些值
+
+# 方式 B：运行仓库初始化脚本（bash 调用即可，不需要 chmod / 可执行位）
+bash scripts/init-env.sh
+# 已存在 .env 时只补齐空值/占位值，不会覆盖已配置的密钥
 ```
+
+> 如果 `./scripts/init-env.sh` 报 `Permission denied`，说明文件在 Git 中没有可执行位；改用 `bash scripts/init-env.sh` 即可，不需要 `chmod +x`。
 
 **第 3 步：拉取 GHCR 镜像并启动（不要构建）**
 
@@ -81,7 +96,7 @@ docker compose logs backend | grep bootstrap
 
 > GHCR 包默认私有：可在 GitHub Packages 将 `labstock-api` / `labstock-web` 设为 public；或服务器使用带 `read:packages` 权限的 PAT 执行 `docker login ghcr.io -u <GitHub 用户名>`。拉取慢时优先按第 3.1 节加速或重试；仍失败时再把镜像转存自有仓库。**本地构建不是服务器部署路径**，仅作无法访问 GHCR 时的临时手段（见 0.2）。
 
-> **安全提示**：Compose 内置的默认 `MYSQL_ROOT_PASSWORD` 与 `JWT_SECRET_KEY` 仅用于首次开箱启动，**不具备生产安全性**。生产部署运行 `./scripts/init-env.sh` 自动生成并填写 `.env` 密钥；数据库数据卷初始化后不要重新生成这些值。第 `1`~`14` 节为完整部署与运维说明：安装与首次启动已包含在本节，可跳过第 `3`~`6` 节；后续运维、升级、备份与排错仍按下文执行。
+> **安全提示**：Compose 内置的默认 `MYSQL_ROOT_PASSWORD` 与 `JWT_SECRET_KEY` 仅用于首次开箱启动，**不具备生产安全性**。生产部署按上面方式 A 或 `bash scripts/init-env.sh` 生成并填写 `.env` 密钥；数据库数据卷初始化后不要重新生成这些值。第 `1`~`14` 节为完整部署与运维说明：安装与首次启动已包含在本节，可跳过第 `3`~`6` 节；后续运维、升级、备份与排错仍按下文执行。
 
 ### 0.2 可选：本地开发构建（服务器正式部署不使用）
 
@@ -224,7 +239,21 @@ scp manage_system.tar.gz <user>@<服务器IP>:/opt/manage_system/
 
 ```bash
 cd /opt/manage_system
-./scripts/init-env.sh
+
+# 方式 A（推荐，不执行仓库脚本）：仅首次创建 .env 并生成全部生产密钥
+if [ ! -f .env ]; then
+  cp .env.example .env
+  for key in MYSQL_ROOT_PASSWORD MYSQL_APP_PASSWORD MYSQL_MIGRATE_PASSWORD MYSQL_BACKUP_PASSWORD; do
+    sed -i "s|^${key}=.*|${key}=$(openssl rand -hex 16)|" .env
+  done
+  for key in JWT_SECRET_KEY SETTINGS_ENCRYPTION_KEY; do
+    sed -i "s|^${key}=.*|${key}=$(openssl rand -hex 32)|" .env
+  done
+  chmod 600 .env
+fi
+
+# 方式 B：使用仓库脚本（bash 调用，无需 chmod / 执行位）
+bash scripts/init-env.sh
 
 # 可选：指定首次创建的管理员账号/密码；不填则随机生成并打印到日志
 # ADMIN_INIT_ACCOUNT=admin
@@ -260,7 +289,31 @@ vi .env
 
 ### 5.1 启用 HTTPS 与安全头（正式必做）
 
-正式入口由 `docker-compose.https.yml` 叠加提供 TLS 终止、HTTP→HTTPS 跳转与安全响应头，应用层同时校验协议、代理与来源主机：
+生产入口支持两种 HTTPS 方式，按服务器实际拓扑二选一。
+
+#### 方式 A：Caddy / 外部反向代理终止 TLS（已有域名与 Caddy 时推荐）
+
+Caddy 负责公网 HTTPS，Docker 内部仍走 HTTP，不需要叠加 `docker-compose.https.yml`。示例 Caddyfile：
+
+```caddyfile
+example.com {
+    encode gzip
+    reverse_proxy 127.0.0.1:4900
+}
+```
+
+要求：
+
+- `.env` 保持 `APP_ENV=prod`，设置 `TRUSTED_HOSTS=example.com`、`TRUSTED_PROXIES=172.16.0.0/12`（Docker 容器内网段）；
+- 不要叠加 `docker-compose.https.yml`；
+- `docker-compose.yml` 会把仓库的 `frontend/nginx.conf` 挂载进 web 容器，保留 Caddy 传来的 `X-Forwarded-Proto: https` 并转发给 backend；
+- 验证：`curl -fsS https://example.com/api/v1/health`，应返回 `{"status":"ok"}`。
+
+> Caddy 运行在宿主机时反代到 `127.0.0.1:4900`；如果 Caddy 在别的容器/主机，改成实际可访问的 `IP:4900`，并把对应网段加入 `TRUSTED_PROXIES`。
+
+#### 方式 B：内置 HTTPS overlay
+
+正式入口也可由 `docker-compose.https.yml` 叠加提供 TLS 终止、HTTP→HTTPS 跳转与安全响应头，应用层同时校验协议、代理与来源主机：
 
 1. 准备证书：将由 CA 签发的 `fullchain.pem` 与 `privkey.pem` 放入仓库根 `certs/`（仅放服务器，勿提交仓库）。自测可用自签证书临时验证：
 
@@ -326,7 +379,7 @@ PY
 
 | 账号（默认） | `.env` 变量 | 权限范围 |
 | --- | --- | --- |
-| `appuser` | `MYSQL_APP_USER` / `MYSQL_APP_PASSWORD` | `SELECT, INSERT, UPDATE` on `manage_system.*`；无 DDL、无 DELETE |
+| `appuser` | `MYSQL_APP_USER` / `MYSQL_APP_PASSWORD` | `SELECT, INSERT, UPDATE, DELETE` on `manage_system.*`；无 DDL |
 | `labstock_migrator` | `MYSQL_MIGRATE_USER` / `MYSQL_MIGRATE_PASSWORD` | 读写与 DDL（`CREATE/ALTER/DROP/INDEX/...`），仅供 `alembic upgrade head` |
 | `labstock_backup` | `MYSQL_BACKUP_USER` / `MYSQL_BACKUP_PASSWORD` | `SELECT, LOCK TABLES, SHOW VIEW, EVENT, TRIGGER` + 全局 `PROCESS`，仅供 `mysqldump` |
 
@@ -371,7 +424,7 @@ docker compose exec -T db bash /docker-entrypoint-initdb.d/01-least-privilege-ac
 docker compose up -d backend
 ```
 
-核对应用账号权限（应只有 `SELECT, INSERT, UPDATE`，且建表应被拒绝）：
+核对应用账号权限（应包含 `SELECT, INSERT, UPDATE, DELETE`，且建表应被拒绝）：
 
 ```bash
 docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_APP_PASSWORD" mysql -u"$MYSQL_APP_USER" -N -B \
@@ -386,9 +439,9 @@ docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_APP_PASSWORD" mysql -u"$MYSQL
 
 ```bash
 cd /opt/manage_system
-./scripts/db-rotate-credentials.sh --dry-run                 # 只打印计划
-./scripts/db-rotate-credentials.sh --target app              # 仅轮换应用账号
-./scripts/db-rotate-credentials.sh --target all              # 应用、迁移、备份一起轮换
+bash scripts/db-rotate-credentials.sh --dry-run                 # 只打印计划
+bash scripts/db-rotate-credentials.sh --target app              # 仅轮换应用账号
+bash scripts/db-rotate-credentials.sh --target all              # 应用、迁移、备份一起轮换
 ```
 
 核对清单：脚本自动备份 `.env` 为 `.env.bak.<时间戳>`；旧密码立即失效；后端重建后健康；`consumables` 行数可读且与轮换前一致；下次备份可用新的备份账号运行；应用连接池 `pool_pre_ping` 会丢弃失效连接，无需手工清池。轮换只改密码，不改数据库名、主机与数据文件，因此已有台账无需迁移。
@@ -624,13 +677,13 @@ docker compose up -d
 ```bash
 cd /opt/manage_system
 mkdir -p backups
-scripts/db-backup.sh --backup-dir ./backups --retention-days 14
+bash scripts/db-backup.sh --backup-dir ./backups --retention-days 14
 ```
 
-定时备份（cron，示例每日 02:00；失败时写 syslog 便于告警）：
+定时备份（cron，示例每日 02:00；失败时写 syslog 便于告警；用 bash 调用不依赖执行位）：
 
 ```bash
-0 2 * * * cd /opt/manage_system && ./scripts/db-backup.sh --backup-dir ./backups --retention-days 14 >> ./backups/backup.log 2>&1 || logger -t labstock-backup "备份失败"
+0 2 * * * cd /opt/manage_system && bash scripts/db-backup.sh --backup-dir ./backups --retention-days 14 >> ./backups/backup.log 2>&1 || logger -t labstock-backup "备份失败"
 ```
 
 #### 11.3.2 备份清单（镜像与迁移版本）
@@ -648,7 +701,7 @@ docker compose exec backend alembic current   # 与清单 migration_version 核�
 
 ```bash
 cd /opt/manage_system
-scripts/db-restore-rehearsal.sh \
+bash scripts/db-restore-rehearsal.sh \
   --backup-file backups/manage_system_<时间戳>.sql \
   --report-dir backups/rehearsals \
   --max-data-loss-minutes 60
@@ -661,11 +714,11 @@ scripts/db-restore-rehearsal.sh \
 ```bash
 cd /opt/manage_system
 # 1) 升级前先取得可读备份并核对清单
-scripts/db-backup.sh --backup-dir ./backups
+bash scripts/db-backup.sh --backup-dir ./backups
 cat backups/manage_system_<时间戳>.manifest
 
 # 2) 在隔离库演练恢复，确认迁移版本与待回滚镜像兼容
-scripts/db-restore-rehearsal.sh --backup-file backups/manage_system_<时间戳>.sql
+bash scripts/db-restore-rehearsal.sh --backup-file backups/manage_system_<时间戳>.sql
 
 # 3) 记录当前镜像与迁移版本后，再执行第 10 节升级步骤
 docker compose config | grep "image: ghcr.io"
@@ -697,6 +750,7 @@ docker compose exec backend alembic current
 | `permission denied /var/run/docker.sock` | 未加入 docker 组：`sudo usermod -aG docker $USER` 后**重新登录** |
 | `docker compose up` 报 `port is already allocated` | 4900 被宿主机 nginx/apache 占用：`sudo ss -lntp \| grep :4900`；或把 `.env` 的 `WEB_PORT` 改为 4901 并放行安全组 |
 | `db` 反复重启 / `Access denied for user 'root'` | 初始化时的密码已固化在数据卷；改过 `.env` 密码需要 `docker compose down -v`（**会删数据**）或进入容器 `ALTER USER` |
+| `db` 首次启动后重启，日志含 `MYSQL_ONETIME_PASSWORD: unbound variable` | 旧版 `scripts/db-init/01-least-privilege-accounts.sh` 被 MySQL entrypoint `source` 时泄漏了 `set -u`。执行 `sed -i 's/^set -euo pipefail$/if [ "${BASH_SOURCE[0]:-}" = "${0:-}" ]; then set -euo pipefail; fi/' scripts/db-init/01-least-privilege-accounts.sh`，再 `docker compose down -v && docker compose up -d`；账号 SQL 已执行成功时也可直接 `docker compose up -d backend web` |
 | `backend` 一直 `unhealthy` | `docker compose logs backend`；常见原因：密码含特殊字符导致 `DATABASE_URL` 非法、db 尚未就绪、迁移失败 |
 | 页面提示带「请求编号」 | 用编号检索后端日志定位同一请求：`docker compose logs backend \| grep '<请求编号>'`；同时覆盖访问日志、数据库异常与模型回退 |
 | 就绪检测返回 503 | 查看响应 `checks`：`database=unavailable` 说明数据库不可用，先恢复 `db`；`migration=outdated/missing` 说明未完成迁移，执行 `docker compose exec backend alembic upgrade head`；`bootstrap=needs_initialization/needs_recovery` 按第 7 节处理 |

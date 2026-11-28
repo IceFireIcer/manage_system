@@ -43,17 +43,33 @@ systemctl enable --now docker
 git clone https://github.com/IceFireIcer/manage_system.git
 cd manage_system
 
-# 3. 自动生成生产密钥并启动（私有包需先 docker login ghcr.io）
-./scripts/deploy.sh
+# 3. 生成生产密钥（任选一种，均不需要 chmod / 可执行位）
+# 方式 A（推荐，不执行任何仓库脚本）：仅首次创建 .env 并生成全部密钥
+if [ ! -f .env ]; then
+  cp .env.example .env
+  for key in MYSQL_ROOT_PASSWORD MYSQL_APP_PASSWORD MYSQL_MIGRATE_PASSWORD MYSQL_BACKUP_PASSWORD; do
+    sed -i "s|^${key}=.*|${key}=$(openssl rand -hex 16)|" .env
+  done
+  for key in JWT_SECRET_KEY SETTINGS_ENCRYPTION_KEY; do
+    sed -i "s|^${key}=.*|${key}=$(openssl rand -hex 32)|" .env
+  done
+  chmod 600 .env
+fi
 
-# 或分步执行：./scripts/init-env.sh 生成 .env 后，再 docker compose pull && docker compose up -d
-# 自动生成 MYSQL_*_PASSWORD、JWT_SECRET_KEY、SETTINGS_ENCRYPTION_KEY；已存在且非占位的值不会被覆盖
+# 方式 B：运行仓库初始化脚本（用 bash 调用即可，脚本无需可执行位）
+bash scripts/init-env.sh
+# 已存在 .env 时只补齐空值/占位值，不会覆盖已配置的密钥；生成后请妥善备份 .env
 
-# 4. 获取管理员初始密码
+# 4. 拉取镜像并启动（服务器只 pull，不构建；私有包需先 docker login ghcr.io）
+docker compose pull
+docker compose up -d
+docker compose ps
+
+# 5. 获取管理员初始密码
 docker compose logs backend | grep bootstrap
 ```
 
-浏览器访问 `http://<服务器IP>:4900/`（或 `http://<服务器IP>:<WEB_PORT>/`），使用上一步打印的管理员账号登录。
+浏览器访问 `http://<服务器IP>:4900/`（或 `http://<服务器IP>:<WEB_PORT>/`），使用上一步打印的管理员账号登录。仅 HTTP 联调时请把 `.env` 中 `APP_ENV` 改为 `demo`（否则 `prod` 会强制 HTTPS 并返回 400）；正式环境保持 `prod` 并按第 5.1 节配置 HTTPS。
 
 - **本地开发调试可构建，服务器部署不要构建**：`docker-compose.build.yml` 仅用于本地开发与调试；服务器正式部署一律 `pull`
 - 仓库地址必须是 `https://github.com/IceFireIcer/manage_system.git`；镜像名必须是 `ghcr.io/icefireicer/labstock-api` / `ghcr.io/icefireicer/labstock-web`。若误用 `IceFirerer` 或其他仓库名，会出现 clone 404 或镜像名不匹配、pull 失败
@@ -112,7 +128,7 @@ docker compose exec backend python scripts/manage_accounts.py recover-admin --ac
 | `WEB_PORT` | 否 | 对外 HTTP 端口，默认 `4900` |
 | `IMAGE_TAG` | 否 | 镜像版本标签，默认 `latest`，升级/回滚时切换 |
 
-**内置默认密钥只用于首次开箱启动，不具备生产安全性。** 运行 `./scripts/init-env.sh` 会自动生成并填写 `MYSQL_*_PASSWORD`、`JWT_SECRET_KEY` 与 `SETTINGS_ENCRYPTION_KEY`；已有非占位值不会被覆盖。数据库数据卷初始化后不要重新生成这些值。
+**内置默认密钥只用于首次开箱启动，不具备生产安全性。** 按上节方式 A 或用 `bash scripts/init-env.sh` 生成并填写 `MYSQL_*_PASSWORD`、`JWT_SECRET_KEY` 与 `SETTINGS_ENCRYPTION_KEY`；已有非占位值不会被覆盖。数据库数据卷初始化后不要重新生成这些值。使用 `bash scripts/...` 调用脚本不需要 `chmod +x`。
 
 本地开发配置位于 `backend/.env`（由 `backend/.env.example` 复制），与仓库根 `.env` 相互独立。
 
