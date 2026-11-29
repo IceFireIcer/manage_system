@@ -6,7 +6,7 @@
 
 面向班级实训场景的耗材管理系统，解决领用无台账、库存不可见、补货靠经验、撤销无审计四类问题：
 
-- 三角色权限：学生自助领用与查询，教师/班委代登记与撤销，班委维护档案与用户
+- 四角色权限：超级管理员、教师、班委、学生；按权限键与当前 active_role 判权
 - 批量领用：一次最多 5 行，整单原子扣减，任一行不足全部回滚，杜绝半截账
 - 红冲撤销：不删除、不编辑原流水，回退库存并生成红冲流水，支持双向追溯
 - 库存总览：低库存与缺货自动置顶，指标卡汇总总类数、预警数、今日领用
@@ -30,11 +30,8 @@
 快速命令：
 
 ```bash
-cp .env.example .env
-# 编辑 .env：MYSQL_ROOT_PASSWORD、JWT_SECRET_KEY 填随机强值
 docker login ghcr.io -u <GitHub 用户名>   # 私有包需要
-docker compose pull
-docker compose up -d
+python3 scripts/deploy.py
 docker compose logs backend | grep bootstrap   # 获取管理员初始密码
 curl -fsS http://127.0.0.1:4900/api/v1/health
 ```
@@ -48,7 +45,9 @@ curl -fsS http://127.0.0.1:4900/api/v1/health
 | 变量 | 必填 | 说明 |
 | --- | --- | --- |
 | `MYSQL_ROOT_PASSWORD` | 生产必填 | MySQL root 密码，建议只用字母数字 |
+| `MYSQL_APP_PASSWORD` / `MYSQL_MIGRATE_PASSWORD` / `MYSQL_BACKUP_PASSWORD` | 生产必填 | 应用、迁移、备份账号密码 |
 | `JWT_SECRET_KEY` | 生产必填 | JWT 签名密钥，至少 32 位随机字符 |
+| `SETTINGS_ENCRYPTION_KEY` | 生产必填 | AI Key 加密密钥 |
 | `ADMIN_INIT_ACCOUNT` / `ADMIN_INIT_PASSWORD` / `ADMIN_INIT_NAME` | 否 | 首次创建的管理员账号/密码/姓名，默认 `admin` / 随机 / 系统管理员 |
 | `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | 否 | OpenAI 兼容接口，留空则智能补货只用规则引擎 |
 | `WEB_PORT` | 否 | 对外 HTTP 端口，默认 4900 |
@@ -60,12 +59,13 @@ curl -fsS http://127.0.0.1:4900/api/v1/health
 
 后端容器启动时依次执行 `alembic upgrade head` 与 `scripts/bootstrap_admin.py`：
 
-- 空库（没有任何账号）时创建 `role=admin` 账号并启用；密码取 `ADMIN_INIT_PASSWORD`，未设置则随机生成并打印到后端日志
+- 空库（没有任何账号）时创建 `super_admin` 账号并启用；密码取 `ADMIN_INIT_PASSWORD`，未设置则随机生成并打印到后端日志
 - 已存在启用的管理员时跳过，不覆盖密码；`ADMIN_INIT_PASSWORD` 仅对首次创建生效
 - 存在账号但无可用管理员时进入“需恢复”，不会自动补建；教师开通、班委交接与管理员恢复使用 `scripts/manage_accounts.py`（见 README）
+- 设置中心提供「重置系统」：仅超级管理员可用，清除全部业务数据与账号，创建新管理员并重新进入初始化
 - 系统不预置任何业务数据或账号
 
-获取与修改初始密码的完整步骤见 [README「管理员初始化」](../README.md#管理员初始化)。
+获取与修改初始密码的完整步骤见 [README「管理员与系统重置」](../README.md#管理员与系统重置)。
 
 ## 5. 本地开发与启动
 
@@ -106,7 +106,7 @@ npm run dev
 manage_system/
 ├─ backend/
 │  ├─ app/                 # FastAPI 应用（models、routers、agent、consumption）
-│  ├─ alembic/versions/    # 数据库迁移（四张核心表）
+│  ├─ alembic/versions/    # 数据库迁移
 │  ├─ tests/               # pytest 测试
 │  ├─ scripts/
 │  │  └─ bootstrap_admin.py# 首次部署管理员自举（幂等）
