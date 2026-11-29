@@ -523,9 +523,15 @@ select {
 }
 
 .el-table {
-  --el-table-tr-bg-color: transparent;
-  --el-table-expanded-cell-bg-color: transparent;
+  --el-table-tr-bg-color: var(--surface);
+  --el-table-expanded-cell-bg-color: var(--surface);
   font-size: 14px;
+}
+
+.el-table__body-wrapper tr td.el-table-fixed-column--left,
+.el-table__body-wrapper tr td.el-table-fixed-column--right {
+  z-index: calc(var(--el-table-index) + 2);
+  background-color: var(--surface);
 }
 
 .el-table th.el-table__cell > .cell {
