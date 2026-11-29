@@ -135,21 +135,21 @@ const quickActions = computed(() => {
   if (isStudent.value) {
     return [
       { label: '登记领用', icon: Plus, path: '/requisition' },
-      { label: '我的记录', icon: Document, path: '/records' },
-      { label: '库存总览', icon: Box, path: '/overview' },
+      { label: '我的领用记录', icon: Document, path: '/records' },
+      { label: '库存概览', icon: Box, path: '/overview' },
     ]
   }
   const actions = [
     { label: '登记领用', icon: Plus, path: '/requisition' },
     { label: '补货建议', icon: TrendCharts, path: '/restock' },
-    { label: '记录查询', icon: Document, path: '/records' },
-    { label: '消耗汇总', icon: TrendCharts, path: '/consumption' },
+    { label: '领用记录', icon: Document, path: '/records' },
+    { label: '消耗统计', icon: TrendCharts, path: '/consumption' },
   ]
   if (userStore.hasPermission('consumable.manage')) {
     actions.push({ label: '耗材档案', icon: Box, path: '/consumables' })
   }
   if (userStore.hasPermission('account.manage')) {
-    actions.push({ label: '账号管理', icon: Setting, path: '/settings/accounts' })
+    actions.push({ label: '账号与角色', icon: Setting, path: '/settings/accounts' })
   }
   return actions
 })
@@ -302,7 +302,7 @@ onMounted(() => loadData())
 
 <template>
   <div class="dashboard" v-loading="loading">
-    <PageHeader title="工作台">
+    <PageHeader title="首页">
       <template #actions>
         <el-button :loading="refreshing" @click="loadData({ silent: true })">
           <el-icon :size="16"><Refresh /></el-icon>
@@ -319,7 +319,7 @@ onMounted(() => loadData())
       </el-button>
     </div>
 
-    <div class="panel dashboard__stats" aria-label="工作台指标">
+    <div class="panel dashboard__stats" aria-label="首页指标">
       <component
         :is="stat.path ? 'button' : 'div'"
         v-for="stat in stats"
@@ -346,7 +346,7 @@ onMounted(() => loadData())
       <div class="dashboard__main">
         <section v-if="isStaff" class="panel dashboard__section">
           <header class="dashboard__section-head">
-            <h2 class="dashboard__section-title">下一课次风险</h2>
+            <h2 class="dashboard__section-title">下节课缺料风险</h2>
             <el-button link type="primary" @click="go('/courses')">全部</el-button>
           </header>
           <ul v-if="upcomingRisks.length" class="dashboard__list">
@@ -368,13 +368,13 @@ onMounted(() => loadData())
               </button>
             </li>
           </ul>
-          <EmptyState v-else title="暂未匹配到课程风险" />
+          <EmptyState v-else title="暂无课程缺料风险" />
         </section>
 
         <section v-if="isStaff" class="panel dashboard__section">
           <header class="dashboard__section-head">
             <div class="dashboard__section-heading">
-              <h2 class="dashboard__section-title">需要处理</h2>
+              <h2 class="dashboard__section-title">待处理提醒</h2>
               <span class="status-tag status-tag--warning">
                 待办 {{ alertsStore.activeCount }}
               </span>
@@ -476,7 +476,7 @@ onMounted(() => loadData())
       <aside class="dashboard__side">
         <section v-if="isStaff" class="panel dashboard__section">
           <header class="dashboard__section-head">
-            <h2 class="dashboard__section-title">近 7 天净消耗</h2>
+            <h2 class="dashboard__section-title">近 7 天消耗</h2>
           </header>
           <div v-if="unitTotals.length" class="dashboard__trend">
             <div v-for="unit in unitTotals" :key="unit.unit" class="dashboard__trend-row">
@@ -497,12 +497,12 @@ onMounted(() => loadData())
 
         <section v-if="isStaff" class="panel dashboard__section">
           <header class="dashboard__section-head">
-            <h2 class="dashboard__section-title">班级消耗信号</h2>
+            <h2 class="dashboard__section-title">班级消耗趋势</h2>
             <span
               v-if="classSignals && !classSignals.insufficient"
               class="status-tag status-tag--info"
             >
-              匿名聚合
+              班级汇总
             </span>
           </header>
           <template v-if="classSignals && !classSignals.insufficient">
@@ -510,7 +510,7 @@ onMounted(() => loadData())
               <span class="dashboard__signal-total">
                 {{ classSignals.total_net_quantity }}
               </span>
-              <span class="dashboard__signal-caption">总净量 · 近 7 天</span>
+              <span class="dashboard__signal-caption">净用量 · 近 7 天</span>
               <span
                 class="status-tag"
                 :class="signalTone(classSignals.change_quantity)"
@@ -539,8 +539,8 @@ onMounted(() => loadData())
               </div>
             </div>
           </template>
-          <EmptyState v-else-if="classSignals" title="样本不足" />
-          <EmptyState v-else title="班级信号暂不可用" />
+          <EmptyState v-else-if="classSignals" title="参与人数不足" />
+          <EmptyState v-else title="班级消耗趋势暂不可用" />
         </section>
 
         <section v-if="isStaff" class="panel dashboard__section">

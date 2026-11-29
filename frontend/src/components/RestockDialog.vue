@@ -193,7 +193,7 @@ async function submit() {
           </dd>
         </div>
         <div class="receive-dialog__row">
-          <dt class="receive-dialog__label">安全库存线</dt>
+          <dt class="receive-dialog__label">安全库存</dt>
           <dd class="receive-dialog__value">
             {{ consumable.safety_stock }}{{ consumable.unit }}
           </dd>

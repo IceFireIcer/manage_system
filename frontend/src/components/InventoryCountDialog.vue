@@ -195,7 +195,7 @@ async function saveDraft() {
   const saved = await saveEntries()
   submitting.value = false
   if (saved) {
-    ElMessage.success('实盘量已保存，可稍后继续过账')
+    ElMessage.success('实盘数量已保存，可稍后继续提交')
   }
 }
 
@@ -217,11 +217,11 @@ async function postCount() {
     count.value = data
     step.value = 'posted'
     ElMessage.success(
-      `盘点单 ${data.order_no} 已过账${data.warning ? '，存在需复核的基准差异' : ''}`,
+      `盘点单 ${data.order_no} 已提交${data.warning ? '，存在需要复核的库存差异' : ''}`,
     )
     emit('completed', data)
   } catch (error) {
-    errorMessage.value = error.response?.data?.detail || '过账失败，请稍后重试。'
+    errorMessage.value = error.response?.data?.detail || '提交失败，请稍后重试。'
   } finally {
     posting.value = false
   }
@@ -313,7 +313,7 @@ function formatSigned(value, unit) {
             <span class="count-dialog__value">{{ count.order_no }}</span>
           </div>
           <div class="count-dialog__fact">
-            <span class="count-dialog__label">盘点时点</span>
+            <span class="count-dialog__label">盘点时间</span>
             <span class="count-dialog__value">{{ String(count.count_at).replace('T', ' ') }}</span>
           </div>
           <div class="count-dialog__fact">
@@ -330,7 +330,7 @@ function formatSigned(value, unit) {
           :closable="false"
           show-icon
           title="盘点期间库存基准已变化"
-          description="已保留盘点时点快照与期间净变动，请核对后再过账。"
+          description="已保存盘点时的库存数量和之后的库存变化，请核对后再提交。"
         />
 
         <div class="count-dialog__table-wrap">
@@ -399,7 +399,7 @@ function formatSigned(value, unit) {
           type="warning"
           :closable="false"
           show-icon
-          title="过账需复核"
+          title="提交前请核对"
           :description="count.warning"
         />
       </template>
@@ -428,7 +428,7 @@ function formatSigned(value, unit) {
           保存实盘量
         </el-button>
         <el-button type="primary" :loading="posting" :disabled="posting" @click="postCount">
-          过账
+          提交盘点结果
         </el-button>
       </template>
     </template>

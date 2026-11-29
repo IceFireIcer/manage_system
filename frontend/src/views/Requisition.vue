@@ -1026,7 +1026,7 @@ async function handleSubmit() {
     refreshWarning.value = ''
     const [consumablesOk, usersOk] = await Promise.all([fetchConsumables(), fetchUserOptions()])
     if (!consumablesOk || !usersOk) {
-      refreshWarning.value = '已登记成功，但暂时无法刷新耗材可用量或可选领用人，请稍后在库存总览核对最新数值。'
+      refreshWarning.value = '已登记成功，但暂时无法刷新耗材可用量或领用人，请稍后在库存概览核对最新数量。'
     }
     clearRowErrors()
   } catch (error) {
@@ -1405,7 +1405,7 @@ onBeforeUnmount(() => {
               >
                 查询提交结果
               </el-button>
-              <el-button link type="primary" @click="goRecords">去记录查询</el-button>
+              <el-button link type="primary" @click="goRecords">查看领用记录</el-button>
             </template>
           </el-alert>
 

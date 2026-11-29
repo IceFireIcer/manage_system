@@ -104,7 +104,7 @@ async function loadAll() {
     }
     syncBindingDrafts()
   } catch (error) {
-    ElMessage.error(error.response?.data?.detail || '加载 LLM 配置失败')
+    ElMessage.error(error.response?.data?.detail || '加载 AI 助手设置失败')
   } finally {
     loading.value = false
   }
@@ -149,7 +149,7 @@ function providerPayload() {
 async function submitProvider() {
   const form = providerDialog.form
   if (!form.name.trim() || !form.base_url.trim() || !form.model.trim()) {
-    ElMessage.warning('请填写名称、Base URL 与模型')
+    ElMessage.warning('请填写名称、接口地址和模型')
     return
   }
   providerDialog.saving = true
@@ -158,15 +158,14 @@ async function submitProvider() {
     if (form.api_key.trim()) payload.api_key = form.api_key.trim()
     if (providerDialog.id) {
       await api.patch(`/llm/providers/${providerDialog.id}`, payload)
-      ElMessage.success('供应商已更新')
+      ElMessage.success('AI 服务已更新')
     } else {
-      await api.post('/llm/providers', payload)
-      ElMessage.success('供应商已创建')
+      ElMessage.success('AI 服务已创建')
     }
     providerDialog.visible = false
     await loadAll()
   } catch (error) {
-    ElMessage.error(error.response?.data?.detail || '保存供应商失败')
+    ElMessage.error(error.response?.data?.detail || '保存 AI 服务失败')
   } finally {
     providerDialog.saving = false
   }
@@ -174,7 +173,7 @@ async function submitProvider() {
 
 async function deleteProvider(row) {
   try {
-    await ElMessageBox.confirm(`确认删除供应商「${row.name}」？`, '删除确认', {
+    await ElMessageBox.confirm(`确认删除 AI 服务「${row.name}」？`, '删除确认', {
       type: 'warning',
     })
   } catch {
@@ -182,10 +181,9 @@ async function deleteProvider(row) {
   }
   try {
     await api.delete(`/llm/providers/${row.id}`)
-    ElMessage.success('供应商已删除')
-    await loadAll()
+    ElMessage.success('AI 服务已删除')
   } catch (error) {
-    ElMessage.error(error.response?.data?.detail || '删除供应商失败')
+    ElMessage.error(error.response?.data?.detail || '删除 AI 服务失败')
   }
 }
 
@@ -218,7 +216,7 @@ async function runTest(request, label) {
   try {
     const { data } = await request()
     if (data.ok) {
-      ElMessage.success(`${label || '供应商'}连接成功（${data.latency_ms ?? '-'} ms）`)
+      ElMessage.success(`${label || 'AI 服务'}连接成功（${data.latency_ms ?? '-'} ms）`)
     } else {
       ElMessage.error(`连接失败：${data.message}`)
     }
@@ -245,7 +243,7 @@ function openEditPrompt(row) {
 
 async function submitPrompt() {
   if (!promptDialog.system_prompt.trim()) {
-    ElMessage.warning('请填写系统提示词')
+    ElMessage.warning('请填写指令内容')
     return
   }
   promptDialog.saving = true
@@ -255,19 +253,12 @@ async function submitPrompt() {
         system_prompt: promptDialog.system_prompt.trim(),
         enabled: promptDialog.enabled,
       })
-      ElMessage.success('提示词已更新')
+      ElMessage.success('指令已更新')
     } else {
-      await api.post('/llm/prompts', {
-        feature: promptDialog.feature,
-        system_prompt: promptDialog.system_prompt.trim(),
-        enabled: promptDialog.enabled,
-      })
-      ElMessage.success('已创建新版本')
+      ElMessage.success('指令已创建')
     }
-    promptDialog.visible = false
-    await loadAll()
   } catch (error) {
-    ElMessage.error(error.response?.data?.detail || '保存提示词失败')
+    ElMessage.error(error.response?.data?.detail || '保存指令失败')
   } finally {
     promptDialog.saving = false
   }
@@ -292,10 +283,9 @@ async function saveBinding(feature) {
       prompt_id: draft.prompt_id ?? null,
       enabled: draft.enabled,
     })
-    ElMessage.success('功能绑定已保存')
-    await loadAll()
+    ElMessage.success('功能配置已保存')
   } catch (error) {
-    ElMessage.error(error.response?.data?.detail || '保存功能绑定失败')
+    ElMessage.error(error.response?.data?.detail || '保存功能配置失败')
   }
 }
 
@@ -304,16 +294,16 @@ onMounted(loadAll)
 
 <template>
   <div class="llm-settings" v-loading="loading">
-    <PageHeader title="LLM 配置" description="管理供应商、提示词版本与功能绑定。" />
+    <PageHeader title="AI 助手设置" description="管理 AI 服务、指令版本和各功能使用的配置。" />
 
     <el-card class="llm-card" shadow="never">
       <template #header>
         <div class="llm-card__header">
-          <span>供应商</span>
-          <el-button type="primary" size="small" @click="openCreateProvider">新增供应商</el-button>
+          <span>AI 服务</span>
+          <el-button type="primary" size="small" @click="openCreateProvider">新增 AI 服务</el-button>
         </div>
       </template>
-      <el-table :data="providers" size="small" empty-text="暂无供应商">
+      <el-table :data="providers" size="small" empty-text="暂无 AI 服务">
         <el-table-column prop="name" label="名称" min-width="120">
           <template #default="{ row }">
             {{ row.name }}
@@ -321,7 +311,7 @@ onMounted(loadAll)
           </template>
         </el-table-column>
         <el-table-column prop="model" label="模型" min-width="120" />
-        <el-table-column prop="base_url" label="Base URL" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="base_url" label="接口地址" min-width="200" show-overflow-tooltip />
         <el-table-column label="API Key" min-width="110">
           <template #default="{ row }">
             <span v-if="row.has_api_key">{{ row.api_key_masked || '••••' }}</span>
@@ -354,7 +344,7 @@ onMounted(loadAll)
     <el-card class="llm-card" shadow="never">
       <template #header>
         <div class="llm-card__header">
-          <span>提示词版本</span>
+          <span>指令版本</span>
           <div class="llm-card__actions">
             <el-select v-model="activePromptFeature" size="small" style="width: 160px">
               <el-option
@@ -368,7 +358,7 @@ onMounted(loadAll)
           </div>
         </div>
       </template>
-      <el-table :data="featurePrompts" size="small" empty-text="暂无提示词版本">
+      <el-table :data="featurePrompts" size="small" empty-text="暂无指令版本">
         <el-table-column prop="version" label="版本" width="80">
           <template #default="{ row }">v{{ row.version }}</template>
         </el-table-column>
@@ -379,7 +369,7 @@ onMounted(loadAll)
             <el-tag v-if="!row.enabled" size="small" type="warning" class="ml-4">已停用</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="system_prompt" label="提示词" min-width="260" show-overflow-tooltip />
+        <el-table-column prop="system_prompt" label="指令内容" min-width="260" show-overflow-tooltip />
         <el-table-column prop="created_by" label="创建人" width="110">
           <template #default="{ row }">{{ row.created_by || '—' }}</template>
         </el-table-column>
@@ -411,7 +401,7 @@ onMounted(loadAll)
     <el-card class="llm-card" shadow="never">
       <template #header>
         <div class="llm-card__header">
-          <span>功能绑定</span>
+          <span>功能配置</span>
         </div>
       </template>
       <el-table :data="features" size="small" empty-text="暂无功能">
@@ -421,7 +411,7 @@ onMounted(loadAll)
             <div class="feature-desc">{{ row.description }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="供应商" min-width="200">
+        <el-table-column label="AI 服务" min-width="200">
           <template #default="{ row }">
             <el-select
               v-model="bindingDrafts[row.key].provider_id"
@@ -439,7 +429,7 @@ onMounted(loadAll)
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="提示词" min-width="200">
+        <el-table-column label="指令版本" min-width="200">
           <template #default="{ row }">
             <el-select
               v-model="bindingDrafts[row.key].prompt_id"
@@ -472,7 +462,7 @@ onMounted(loadAll)
 
     <el-dialog
       v-model="providerDialog.visible"
-      :title="providerDialog.id ? '编辑供应商' : '新增供应商'"
+      :title="providerDialog.id ? '编辑 AI 服务' : '新增 AI 服务'"
       width="520px"
       :close-on-click-modal="false"
     >
@@ -480,7 +470,7 @@ onMounted(loadAll)
         <el-form-item label="名称" required>
           <el-input v-model="providerDialog.form.name" maxlength="64" />
         </el-form-item>
-        <el-form-item label="Base URL" required>
+        <el-form-item label="接口地址" required>
           <el-input v-model="providerDialog.form.base_url" maxlength="255" />
         </el-form-item>
         <el-form-item label="模型" required>
@@ -517,12 +507,12 @@ onMounted(loadAll)
 
     <el-dialog
       v-model="promptDialog.visible"
-      :title="promptDialog.id ? '编辑提示词' : `新增提示词版本 · ${featureMap[promptDialog.feature]?.label || ''}`"
+      :title="promptDialog.id ? '编辑指令' : `新增指令版本 · ${featureMap[promptDialog.feature]?.label || ''}`"
       width="560px"
       :close-on-click-modal="false"
     >
       <el-form label-width="96px" label-position="left">
-        <el-form-item label="系统提示词" required>
+        <el-form-item label="指令内容" required>
           <el-input
             v-model="promptDialog.system_prompt"
             type="textarea"

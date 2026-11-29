@@ -61,7 +61,7 @@ const drawerSize = computed(() => (viewportWidth.value < 768 ? '100%' : '640px')
 
 const drawerTitle = computed(() => {
   const name = props.consumableName || audit.value?.name || ''
-  return name ? `库存审计 · ${name}` : '库存审计'
+  return name ? `库存变动记录 · ${name}` : '库存变动记录'
 })
 
 const unit = computed(() => audit.value?.unit ?? '')
@@ -171,7 +171,7 @@ async function fetchAudit() {
     if (serial !== requestSerial) return
     audit.value = null
     error.value =
-      requestError.response?.status === 404 ? '该记录无法查看' : '库存审计读取失败'
+      requestError.response?.status === 404 ? '该记录无法查看' : '库存变动记录读取失败'
   } finally {
     if (serial === requestSerial) loading.value = false
   }
@@ -293,7 +293,7 @@ onBeforeUnmount(() => {
       <template v-else-if="audit">
         <div class="audit-drawer__basis">
           <div class="audit-drawer__basis-row">
-            <span class="audit-drawer__basis-label">对账口径</span>
+            <span class="audit-drawer__basis-label">对账依据</span>
             <el-radio-group v-model="basisKey" size="small" class="audit-drawer__segmented">
               <el-radio-button
                 v-for="option in BASIS_OPTIONS"
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
               v-model="cutoff"
               type="datetime"
               value-format="YYYY-MM-DD HH:mm:ss"
-              placeholder="查询时点"
+              placeholder="查询时间"
               clearable
               class="audit-drawer__cutoff"
             />
@@ -385,8 +385,8 @@ onBeforeUnmount(() => {
 
         <EmptyState
           v-else
-          title="该时点没有账面记录"
-          description="该时点无库存事件。"
+          title="该时间点没有库存记录"
+          description="该时间点没有库存变动。"
         />
       </template>
     </div>

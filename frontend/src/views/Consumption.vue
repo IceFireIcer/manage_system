@@ -35,10 +35,10 @@ const chartRef = ref(null)
 const insight = ref(null)
 
 const INSIGHT_LABELS = {
-  training_growth: '实训上升',
-  non_training_growth: '异常攀升',
-  decline: '消耗下降',
-  stable: '运行平稳',
+  training_growth: '实训用量上升',
+  non_training_growth: '用量异常增加',
+  decline: '用量下降',
+  stable: '用量平稳',
   no_calendar: '暂无课次',
 }
 
@@ -124,7 +124,7 @@ const failedWindowText = computed(() => `近 ${windowDays.value} 天`)
 
 const insightLabel = computed(() => {
   if (!insight.value) return ''
-  return INSIGHT_LABELS[insight.value.state] || '教学解读'
+  return INSIGHT_LABELS[insight.value.state] || '用量说明'
 })
 
 const insightTone = computed(() => {
@@ -197,7 +197,7 @@ function renderChart() {
         axisPointer: { type: 'shadow' },
         formatter: (params) => {
           const point = Array.isArray(params) ? params[0] : params
-          return `${point.name}<br/>净额 ${point.value}${chartUnit.value}`
+          return `${point.name}<br/>净用量 ${point.value}${chartUnit.value}`
         },
       },
       xAxis: {
@@ -215,7 +215,7 @@ function renderChart() {
         type: 'value',
         min: 0,
         minInterval: 1,
-        name: chartUnit.value ? `净额（${chartUnit.value}）` : '净额',
+        name: chartUnit.value ? `净用量（${chartUnit.value}）` : '净用量',
         nameTextStyle: { color: cssVar('--text-muted') },
         axisLabel: { color: cssVar('--text-muted') },
         axisLine: { show: false },
@@ -224,7 +224,7 @@ function renderChart() {
       },
       series: [
         {
-          name: '净额',
+          name: '净用量',
           type: 'bar',
           barMaxWidth: 36,
           itemStyle: {
@@ -269,7 +269,7 @@ async function fetchSummary() {
     if (items.value.length) {
       staleError.value = true
     } else {
-      error.value = '消耗汇总读取失败，请稍后重试。'
+      error.value = '消耗统计读取失败，请稍后重试。'
     }
   } finally {
     if (seq === requestSeq) loading.value = false
@@ -335,7 +335,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="consumption">
-    <PageHeader title="消耗汇总" :breadcrumb="['库存分析', '消耗汇总']">
+    <PageHeader title="消耗统计" :breadcrumb="['库存分析', '消耗统计']">
       <template #actions>
         <el-radio-group
           v-model="windowDays"
@@ -375,17 +375,17 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="loading && items.length" class="consumption__notice">
-      <el-alert type="info" :closable="false" show-icon title="正在更新消耗汇总，当前显示上次结果" />
+      <el-alert type="info" :closable="false" show-icon title="正在更新消耗统计，当前显示上次结果" />
     </div>
 
     <section v-if="!items.length" class="panel consumption__state">
       <div v-if="loading" class="consumption__skeleton" aria-busy="true">
-        <p class="consumption__placeholder">正在汇总…</p>
+        <p class="consumption__placeholder">正在统计…</p>
         <el-skeleton :rows="6" animated />
       </div>
       <EmptyState
         v-else-if="error"
-        title="消耗汇总暂时不可用"
+        title="消耗统计暂时不可用"
         :description="error"
       >
         <template #action>
@@ -428,7 +428,7 @@ onBeforeUnmount(() => {
 
       <section class="panel consumption__chart-block">
         <div class="consumption__block-head">
-          <h2 class="consumption__block-title">净额对比</h2>
+          <h2 class="consumption__block-title">用量对比</h2>
           <span v-if="chartUnit" class="consumption__block-meta">单位 {{ chartUnit }}</span>
         </div>
         <div ref="chartRef" class="consumption__chart"></div>
@@ -437,7 +437,7 @@ onBeforeUnmount(() => {
 
       <section v-if="visibleUnitTotals.length" class="panel consumption__unit-block">
         <div class="consumption__block-head">
-          <h2 class="consumption__block-title">分单位合计</h2>
+          <h2 class="consumption__block-title">按单位汇总</h2>
         </div>
         <div class="consumption__unit-grid">
           <div v-for="row in visibleUnitTotals" :key="row.unit" class="consumption__unit-card">
@@ -472,7 +472,7 @@ onBeforeUnmount(() => {
 
       <section class="panel consumption__table-block">
         <div class="consumption__block-head">
-          <h2 class="consumption__block-title">消耗汇总</h2>
+          <h2 class="consumption__block-title">消耗明细</h2>
           <span class="consumption__block-meta">
             {{ appliedWindow }} 天 · {{ tableItems.length }} 种耗材
           </span>
@@ -491,7 +491,7 @@ onBeforeUnmount(() => {
           <el-table-column label="红冲量" width="100" align="right">
             <template #default="{ row }">{{ row.reversed_quantity }}</template>
           </el-table-column>
-          <el-table-column label="净额" width="100" align="right">
+          <el-table-column label="净用量" width="100" align="right">
             <template #default="{ row }">{{ row.net_quantity }}</template>
           </el-table-column>
           <el-table-column label="跨期纠错" width="110" align="right">

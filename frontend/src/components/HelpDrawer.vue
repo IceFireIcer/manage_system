@@ -25,21 +25,29 @@ const visible = computed({
 const role = computed(() => userStore.activeRole ?? userStore.user?.role ?? 'guest')
 
 const roleName = computed(
-  () => ({ student: '学生', teacher: '教师', admin: '班委', guest: '新用户' })[role.value],
+  () =>
+    ({
+      super_admin: '超级管理员',
+      teacher: '教师',
+      class_committee: '班委',
+      admin: '班委',
+      student: '学生',
+      guest: '新用户',
+    })[role.value],
 )
 
 const studentSteps = [
   '使用班委或教师分配的账号登录；首次登录必须按提示修改初始密码。',
   '进入「领用登记」，选择耗材和数量，领用人会自动填为本人。',
-  '提交后页面会显示回执与领用单号，也可到「我的记录」查回执和红冲情况。',
+  '提交后页面会显示回执与领用单号，也可到「我的领用记录」查看回执和撤销情况。',
   '账号无法登录或提示已停用时，请联系班委核对账号状态，不要重复注册。',
   '遇到页面报错，请复制请求编号并发给班委或教师。',
 ]
 
 const staffSteps = [
   '使用分配的账号登录；首次登录必须修改初始密码。',
-  '教师可在「记录查询」查看、红冲或处理纠错申请。',
-  '班委还可在「耗材档案」「账号管理」「处置入库」「操作日志」维护数据和核查。',
+  '教师可在「领用记录」查看领用、撤销领用或处理纠错申请。',
+  '班委还可在「耗材档案」「账号与角色」「补货建议」「操作日志」维护数据和核查。',
   '学生账号停用或恢复由班委处理；教师账号问题请联系部署方或系统管理员。',
   '遇到页面报错，请复制请求编号，交给能查看日志的班委或部署方。',
 ]
@@ -95,7 +103,7 @@ function formatTraceTime(value) {
 <template>
   <el-drawer
     v-model="visible"
-    title="使用帮助与故障联络"
+    title="使用帮助"
     size="min(420px, 100%)"
     class="help-drawer"
     @closed="handleClosed"

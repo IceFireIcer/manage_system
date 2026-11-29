@@ -137,7 +137,7 @@ const rules = {
   spec: [{ required: true, validator: textValidator('请输入规格', 128), trigger: 'blur' }],
   unit: [{ required: true, validator: textValidator('请输入计量单位', 16), trigger: 'blur' }],
   location: [{ required: true, validator: textValidator('请输入存放位置', 64), trigger: 'blur' }],
-  safety_stock: [{ required: true, validator: integerValidator('请输入安全库存线'), trigger: 'blur' }],
+  safety_stock: [{ required: true, validator: integerValidator('请输入安全库存'), trigger: 'blur' }],
   current_stock: [{ required: true, validator: integerValidator('请输入当前库存'), trigger: 'blur' }],
 }
 
@@ -365,7 +365,7 @@ function deactivationMessage(row, preview) {
     )
   }
   blocks.push(
-    h('p', null, '停用后该耗材将从领用列表、库存总览及巡检中移出，历史流水与账目仍可按权限查询。'),
+    h('p', null, '停用后，该耗材不会出现在领用和补货检查中；历史记录仍可查询。'),
   )
   return h('div', { class: 'confirm-body' }, blocks)
 }
@@ -389,7 +389,7 @@ function enabledMessage(row, preview) {
     blocks.push(h('p', null, parts.join('；')))
   }
   blocks.push(
-    h('p', null, '启用后该耗材将重新出现在库存总览与领用列表中，库存与安全库存线沿用现有数据。'),
+    h('p', null, '启用后，该耗材会重新出现在库存概览和领用列表中，库存数量和安全库存设置保持不变。'),
   )
   return h('div', { class: 'confirm-body' }, blocks)
 }
@@ -580,10 +580,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
           </el-table-column>
           <el-table-column prop="unit" label="单位" width="80" />
           <el-table-column prop="location" label="存放位置" min-width="130" />
-          <el-table-column label="安全库存线" width="132" align="right">
+          <el-table-column label="安全库存" width="132" align="right">
             <template #default="{ row }">
               <div class="cell-number">{{ row.safety_stock }} {{ row.unit }}</div>
-              <div v-if="row.safety_stock === 0" class="cell-sub">未设安全库存线</div>
+              <div v-if="row.safety_stock === 0" class="cell-sub">未设安全库存</div>
             </template>
           </el-table-column>
           <el-table-column label="当前库存" width="128" align="right">
@@ -741,10 +741,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
         <el-form-item label="存放位置" prop="location">
           <el-input v-model="form.location" maxlength="64" placeholder="如：A 柜第 2 层" />
         </el-form-item>
-        <el-form-item label="安全库存线" prop="safety_stock">
+        <el-form-item label="安全库存" prop="safety_stock">
           <el-input-number v-model="form.safety_stock" :min="0" :step="1" step-strictly />
           <p v-if="Number(form.safety_stock) === 0" class="consumables__form-hint">
-            设为 0 将跳过补货巡检
+            填 0 表示不参与补货检查
           </p>
         </el-form-item>
         <el-form-item v-if="!editingId" label="当前库存" prop="current_stock">

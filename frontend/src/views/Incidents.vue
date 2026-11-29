@@ -340,7 +340,7 @@ onMounted(async () => {
       <section class="panel incidents__panel">
         <div class="incidents__list-head">
           <h2 class="incidents__panel-title">
-            {{ isStaff ? '异常队列' : '我的异常记录' }}
+            {{ isStaff ? '待处理异常' : '我的异常记录' }}
           </h2>
           <el-radio-group
             v-model="statusFilter"
@@ -371,7 +371,7 @@ onMounted(async () => {
           <EmptyState
             v-if="!listLoading && items.length === 0"
             title="暂无异常单"
-            :description="isStaff ? '队列中没有符合条件的记录' : '提交后会显示在这里'"
+            :description="isStaff ? '没有符合条件的记录' : '提交后会显示在这里'"
           />
           <article v-for="item in items" :key="item.id" class="incidents__card">
             <div class="incidents__card-head">

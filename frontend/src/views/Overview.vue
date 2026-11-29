@@ -81,8 +81,8 @@ let searchTimer = null
 const statusOptions = [
   { value: 'all', label: '全部' },
   { value: 'out', label: '缺货' },
-  { value: 'low', label: '低于安全库存线' },
-  { value: 'uncovered', label: '未设预警线' },
+  { value: 'low', label: '低于安全库存' },
+  { value: 'uncovered', label: '未设安全库存' },
 ]
 
 const hasFilters = computed(() => Boolean(appliedSearch.value.trim()) || statusFilter.value !== 'all')
@@ -421,8 +421,8 @@ function statusLabel(row) {
 
 function safetyLabel(row) {
   if (row.safety_stock) return ''
-  if (row.is_out) return '未设安全库存线，缺货不进入补货建议'
-  return '未设安全库存线'
+  if (row.is_out) return '未设置安全库存，缺货时不会生成补货建议'
+  return '未设置安全库存'
 }
 
 function handleResize() {
@@ -489,9 +489,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="overview">
-    <PageHeader title="库存总览">
+    <PageHeader title="库存概览">
       <template #actions>
-        <el-button v-if="isStudent" @click="router.push('/records')">查看我的记录</el-button>
+        <el-button v-if="isStudent" @click="router.push('/records')">查看我的领用记录</el-button>
         <el-button :loading="refreshing" @click="fetchOverview()">
           <el-icon :size="16"><Refresh /></el-icon>
           <span class="overview__button-text">刷新</span>
@@ -533,12 +533,12 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="overview__stat overview__stat--action"
-        aria-label="查看低于安全库存线的耗材"
+        aria-label="查看低于安全库存的耗材"
         @click="showLowStock"
       >
         <span class="overview__stat-label">
           <span v-if="lowStockActive" class="overview__stat-dot" aria-hidden="true" />
-          低库存预警数
+          低库存数量
         </span>
         <span
           class="overview__stat-value"
@@ -551,10 +551,10 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="overview__stat overview__stat--action"
-        aria-label="查看未设安全库存线的耗材"
+        aria-label="查看未设安全库存的耗材"
         @click="showUncovered"
       >
-        <span class="overview__stat-label">未设预警线</span>
+        <span class="overview__stat-label">未设安全库存</span>
         <span class="overview__stat-value">
           {{ summaryReady ? safetyCoverage.missing : '—' }}
           <span v-if="summaryReady" class="overview__stat-unit">/ {{ safetyCoverage.total }}</span>
@@ -576,11 +576,11 @@ onBeforeUnmount(() => {
       v-if="canAudit"
       id="stock-alerts"
       class="panel overview__alerts"
-      aria-label="站内待办"
+      aria-label="库存提醒"
     >
       <div class="overview__section-head">
         <div class="overview__section-heading">
-          <h2 class="overview__section-title">站内待办</h2>
+          <h2 class="overview__section-title">库存提醒</h2>
           <span class="status-tag status-tag--warning">待处理 {{ alertsStore.activeCount }}</span>
         </div>
         <label class="overview__switch">
@@ -623,7 +623,7 @@ onBeforeUnmount(() => {
                 缺口 <b class="overview__alert-gap">{{ formatQuantity(alert.gap, alert.unit) }}</b>
               </span>
               <span class="overview__alert-meta">
-                第 {{ alert.occurrence }} 次触发 · 已巡检 {{ alert.detection_count }} 次 ·
+                已提醒 {{ alert.occurrence }} 次 · 已检查 {{ alert.detection_count }} 次 ·
                 {{ formatAlertTime(alert.last_detected_at) }}
                 <span v-if="alert.partial_arrival"> · 部分到货保留</span>
                 <span v-if="alert.last_order_no"> · 入库单 {{ alert.last_order_no }}</span>
@@ -774,7 +774,7 @@ onBeforeUnmount(() => {
             <template #default="{ row }">{{ formatQuantity(row.current_stock, row.unit) }}</template>
           </el-table-column>
 
-          <el-table-column label="安全库存线" width="170" align="right">
+          <el-table-column label="安全库存" width="170" align="right">
             <template #default="{ row }">
               <div>{{ formatQuantity(row.safety_stock, row.unit) }}</div>
               <div v-if="safetyLabel(row)" class="overview__hint">{{ safetyLabel(row) }}</div>

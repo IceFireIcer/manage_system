@@ -248,7 +248,7 @@ onBeforeUnmount(() => {
               <dt>变动后库存</dt>
               <dd>
                 {{ stockText(detail) }}
-                <span class="record-drawer__hint">历史快照</span>
+                <span class="record-drawer__hint">当时库存</span>
               </dd>
             </div>
             <div class="record-drawer__field">
@@ -268,7 +268,7 @@ onBeforeUnmount(() => {
               <dd>{{ detail.handler_name }}</dd>
             </div>
             <div v-if="detail.backfill_mode" class="record-drawer__field">
-              <dt>入账口径</dt>
+              <dt>入账方式</dt>
               <dd>{{ backfillModeLabel(detail.backfill_mode) }}</dd>
             </div>
             <div v-if="detail.linked_count_order_no" class="record-drawer__field">

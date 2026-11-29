@@ -36,7 +36,7 @@ const isStaff = computed(() => ['super_admin', 'teacher', 'admin'].includes(acti
 const canExport = computed(() => userStore.hasPermission('record.export'))
 const canApprove = computed(() => userStore.hasPermission('requisition.approve'))
 
-const pageTitle = computed(() => (isStudent.value ? '我的记录' : '记录查询'))
+const pageTitle = computed(() => (isStudent.value ? '我的领用记录' : '领用记录'))
 const breadcrumb = computed(() => ['领用管理', pageTitle.value])
 
 function hasDateRange(range) {
@@ -1004,7 +1004,7 @@ onMounted(async () => {
           </el-table-column>
           <el-table-column label="变动后库存" width="120" align="right">
             <template #default="{ row }">
-              <span :title="'历史快照'">{{ stockText(row) }}</span>
+              <span :title="'当时库存'">{{ stockText(row) }}</span>
             </template>
           </el-table-column>
           <el-table-column label="状态" width="100">

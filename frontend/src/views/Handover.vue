@@ -91,7 +91,7 @@ async function loadHealth() {
     health.value = data
     healthError.value = ''
   } catch (requestError) {
-    healthError.value = requestError.response?.data?.detail ?? '交接健康加载失败'
+    healthError.value = requestError.response?.data?.detail ?? '交接前检查加载失败'
   }
 }
 
@@ -215,9 +215,9 @@ onBeforeUnmount(() => {
       class="handover__alert"
     />
 
-    <section v-if="health" class="handover-health" aria-label="交接健康">
+    <section v-if="health" class="handover-health" aria-label="交接前检查">
       <p class="handover-health__title">
-        交接健康 · {{ formatTime(health.generated_at) }}
+        交接前检查 · {{ formatTime(health.generated_at) }}
       </p>
       <div class="handover-health__grid">
         <button
@@ -225,7 +225,7 @@ onBeforeUnmount(() => {
           class="handover-health__card"
           @click="goTo('/overview')"
         >
-          <span class="handover-health__label">账实偏差</span>
+          <span class="handover-health__label">库存差异</span>
           <strong class="handover-health__value">{{ health.stock_diff_count }}</strong>
           <span class="handover-health__hint">
             {{ health.stock_diff_available ? '最近盘点' : '暂无盘点' }}
@@ -236,7 +236,7 @@ onBeforeUnmount(() => {
           class="handover-health__card"
           @click="goTo('/incidents')"
         >
-          <span class="handover-health__label">未闭合异常</span>
+          <span class="handover-health__label">待处理异常</span>
           <strong class="handover-health__value">
             {{ health.open_incident_count }}
           </strong>
@@ -247,12 +247,12 @@ onBeforeUnmount(() => {
           class="handover-health__card"
           @click="goTo('/courses')"
         >
-          <span class="handover-health__label">课前风险</span>
+          <span class="handover-health__label">课前缺料风险</span>
           <strong class="handover-health__value">{{ health.course_risk_count }}</strong>
           <span class="handover-health__hint">未来 14 天</span>
         </button>
         <div class="handover-health__card handover-health__card--muted">
-          <span class="handover-health__label">过期风险</span>
+          <span class="handover-health__label">临期耗材</span>
           <strong class="handover-health__value handover-health__value--text">
             {{ health.expiry.supported ? health.expiry.count : health.expiry.label }}
           </strong>
@@ -413,7 +413,7 @@ onBeforeUnmount(() => {
           <EmptyState
             v-if="!detail.items.length"
             title="本次交接无待办"
-            description="清单已固化，可直接确认"
+            description="清单已生成，可以直接确认"
           />
         </template>
       </div>

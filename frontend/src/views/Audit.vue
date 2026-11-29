@@ -124,7 +124,7 @@ async function fetchLogs() {
     if (logs.value.length) {
       staleError.value = true
     } else {
-      error.value = '审计记录读取失败，请稍后重试。'
+      error.value = '操作记录读取失败，请稍后重试。'
     }
   } finally {
     if (seq === requestSeq) loading.value = false
@@ -324,9 +324,9 @@ onBeforeUnmount(() => {
 <template>
   <div class="audit">
     <PageHeader
-      title="审计"
-      description="按类型、操作人和时间查看治理审计，并导出脱敏记录。"
-      :breadcrumb="['设置', '审计']"
+      title="操作审计"
+      description="查看系统中的操作记录，可按类型、操作人和时间筛选并导出。"
+      :breadcrumb="['设置', '操作审计']"
     />
 
     <div v-if="optionsError" class="audit__notice">
@@ -441,7 +441,7 @@ onBeforeUnmount(() => {
 
       <EmptyState
         v-else-if="!logs.length && error"
-        title="审计记录暂时不可用"
+        title="操作记录暂时不可用"
         :description="error"
       >
         <template #action>
@@ -451,8 +451,8 @@ onBeforeUnmount(() => {
 
       <EmptyState
         v-else-if="!logs.length"
-        :title="hasFilters ? '没有符合条件的审计记录' : '暂无审计记录'"
-        :description="hasFilters ? '调整条件后重新查询。' : '产生治理操作后会记录在此。'"
+        :title="hasFilters ? '没有符合条件的操作记录' : '暂无操作记录'"
+        :description="hasFilters ? '调整条件后重新查询。' : '有相关操作后会记录在这里。'"
       >
         <template #action>
           <el-button v-if="hasFilters" @click="handleReset">清除筛选</el-button>

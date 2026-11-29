@@ -152,7 +152,7 @@ async function fetchWeekRisk() {
     })
     weekData.value = data
   } catch (error) {
-    weekError.value = errorMessage(error, '实训周聚合读取失败，请稍后重试')
+    weekError.value = errorMessage(error, '本周课次汇总读取失败，请稍后重试')
     weekData.value = null
   } finally {
     weekLoading.value = false
@@ -625,7 +625,7 @@ async function saveRecipe() {
         unit: unitOf(item.consumable_id),
       })),
     })
-    ElMessage.success('已保存配方快照')
+    ElMessage.success('已保存配方版本')
     await fetchRecipe()
     await fetchCourses()
   } catch (error) {
@@ -710,7 +710,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
         />
         <el-button @click="applySearch">查询</el-button>
       </div>
-      <el-button class="courses__week" @click="openWeekRisk">实训周聚合</el-button>
+      <el-button class="courses__week" @click="openWeekRisk">本周课次汇总</el-button>
       <el-button text class="courses__refresh" :loading="loading" @click="fetchCourses">
         刷新
       </el-button>
@@ -728,7 +728,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
       <EmptyState
         v-if="isEmpty"
         title="还没有课程"
-        description="先创建课程，再维护课次与配方。"
+        description="先创建课程，再添加课次和耗材用量。"
       >
         <template #action>
           <el-button v-if="keyword || statusFilter !== 'enabled'" @click="clearFilters">
@@ -842,7 +842,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
     >
       <div class="drawer-body">
         <div class="drawer-head">
-          <p class="drawer-head__hint">新题次默认使用当前最新配方快照</p>
+          <p class="drawer-head__hint">新增课次默认使用当前最新的耗材配方</p>
           <el-button type="primary" size="small" @click="openCreateSession">新增课次</el-button>
         </div>
 
@@ -860,7 +860,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
           type="warning"
           :closable="false"
           show-icon
-          title="部分课次风险读取失败，其余信息不受影响"
+          title="部分课次的缺料信息读取失败，其他内容仍可查看"
           class="courses__alert"
         />
 
@@ -868,7 +868,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
         <EmptyState
           v-else-if="!sessions.length"
           title="暂无课次"
-          description="添加课次后可绑定配方快照。"
+          description="添加课次后，可以设置这节课的耗材用量。"
         >
           <template #action>
             <el-button @click="openCreateSession">新增课次</el-button>
@@ -1068,7 +1068,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
     <el-drawer
       v-model="weekDrawerOpen"
       :size="drawerSize"
-      title="实训周聚合"
+      title="本周课次汇总"
       destroy-on-close
     >
       <div class="drawer-body">
@@ -1101,12 +1101,12 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
         <template v-else-if="weekData">
           <EmptyState
             v-if="!weekData.items.length && !weekData.unconfigured.length"
-            title="实训周内没有待上课次"
-            description="仅统计未来窗口内状态为待上课的课次。"
+            title="本周没有待上课次"
+            description="只统计接下来一周内待上课的课次。"
           />
           <template v-else>
             <p v-if="!weekData.items.length" class="week-empty">
-              本周没有可聚合的已配置课次。
+              本周没有可统计的课次。
             </p>
             <article
               v-for="item in weekData.items"
@@ -1159,7 +1159,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
           </template>
 
           <section v-if="weekData.unconfigured.length" class="week-unconfigured">
-            <h3>未计入聚合的课次</h3>
+            <h3>未纳入汇总的课次</h3>
             <ul>
               <li v-for="row in weekData.unconfigured" :key="row.session_id">
                 {{ row.course_name }} · 第 {{ row.seq }} 次（{{ row.session_date }}）
@@ -1205,7 +1205,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
         <EmptyState
           v-else-if="!reviewList.length"
           title="暂无复盘"
-          description="生成后可对比实际净消耗与配方标准量。"
+          description="生成后可对比实际用量和配方标准用量。"
         >
           <template #action>
             <el-button type="primary" :loading="reviewGenerating" @click="generateReview">

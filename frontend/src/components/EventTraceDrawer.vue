@@ -299,7 +299,7 @@ onBeforeUnmount(() => {
           <EmptyState
             v-else
             title="暂无关联单据"
-            description="该变动没有可追溯的单据。"
+            description="这次变动没有关联单据。"
           />
 
           <p v-if="trace.truncated" class="trace-drawer__truncated">

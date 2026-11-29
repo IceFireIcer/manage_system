@@ -97,9 +97,9 @@ onMounted(fetchMatrix)
 <template>
   <div class="perm">
     <PageHeader
-      title="权限与页面"
-      description="按角色查看与调整页面/动作权限；系统锁定项不可解除。"
-      :breadcrumb="['设置', '权限与页面']"
+      title="角色权限"
+      description="查看和修改各角色能访问的页面与操作；带锁的项目不能修改。"
+      :breadcrumb="['设置', '角色权限']"
     />
 
     <div class="perm__toolbar panel">
@@ -110,7 +110,7 @@ onMounted(fetchMatrix)
         </el-radio-button>
       </el-radio-group>
       <span class="perm__hint">
-        {{ isSuperAdmin ? '超管可编辑角色上限、默认开关、可调整项与锁定' : '教师仅可开关本班学生/班委的允许项' }}
+        {{ isSuperAdmin ? '超级管理员可以修改权限范围和默认设置' : '教师只能调整本班学生和班委的权限' }}
       </span>
     </div>
 

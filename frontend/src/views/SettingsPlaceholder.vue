@@ -12,7 +12,7 @@ const title = computed(() => route.meta?.title ?? '设置')
   <div class="placeholder">
     <PageHeader
       :title="title"
-      description="该设置页面正在建设中，敬请期待。"
+      description="该功能现在还不能使用。"
       :breadcrumb="['设置', title]"
     />
     <div class="placeholder__panel panel">

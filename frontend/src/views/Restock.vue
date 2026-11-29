@@ -27,8 +27,8 @@ const DISPOSITION_META = {
 }
 
 const RATIONALE_SOURCE_META = {
-  llm: { label: '模型润色', tagClass: 'status-tag--info' },
-  rules: { label: '规则模板', tagClass: 'status-tag--success' },
+  llm: { label: 'AI 整理', tagClass: 'status-tag--info' },
+  rules: { label: '系统规则', tagClass: 'status-tag--success' },
 }
 
 const TIER_FILTERS = [
@@ -147,9 +147,9 @@ const focusedMissing = computed(
 const generatedAtText = computed(() => formatGeneratedAt(generatedAt.value))
 
 const emptyTitle = computed(() => {
-  if (requestError.value) return '巡检暂时不可用'
-  if (handledAll.value) return '本次建议已全部处置'
-  return '本次巡检暂无补货建议'
+  if (requestError.value) return '检查暂时不可用'
+  if (handledAll.value) return '本次建议已全部处理'
+  return '本次检查暂无补货建议'
 })
 
 const emptyDescription = computed(() => {
@@ -208,13 +208,13 @@ async function fetchSuggestions(force = false) {
     ruleSpec.value = data.rules ?? null
     generatedAt.value = data.generated_at ?? ''
     handledAll.value = false
-    if (force) ElMessage.success('已完成库存巡检')
+    if (force) ElMessage.success('已完成库存检查')
   } catch {
     if (seq !== requestSeq || !active) return
     if (items.value.length) {
       staleError.value = true
     } else {
-      requestError.value = '库存巡检暂时不可用，请稍后重试。'
+      requestError.value = '库存检查暂时不可用，请稍后重试。'
     }
   } finally {
     if (seq === requestSeq) {
@@ -505,9 +505,9 @@ onBeforeUnmount(() => {
   <div class="restock">
     <PageHeader title="补货建议" :breadcrumb="['库存分析', '补货建议']">
       <template #actions>
-        <span class="restock__patrol">巡检时间 {{ generatedAtText }}</span>
+        <span class="restock__patrol">检查时间 {{ generatedAtText }}</span>
         <el-button :loading="loading" @click="fetchSuggestions(true)">
-          {{ loading ? '巡检中…' : '重新巡检' }}
+          {{ loading ? '检查中…' : '重新检查' }}
         </el-button>
       </template>
     </PageHeader>
@@ -531,12 +531,12 @@ onBeforeUnmount(() => {
         :closable="false"
         show-icon
         title="该耗材当前没有补货建议"
-        description="库存已补足，或未设安全库存线。"
+        description="库存已补足，或没有设置安全库存。"
       />
       <el-button v-if="isAdmin" link type="primary" @click="goArchiveItem">
         查看档案
       </el-button>
-      <el-button v-else link type="primary" @click="goOverview">返回库存总览</el-button>
+      <el-button v-else link type="primary" @click="goOverview">返回库存概览</el-button>
     </div>
 
     <div v-if="loading && items.length" class="restock__notice">
@@ -544,7 +544,7 @@ onBeforeUnmount(() => {
         type="info"
         :closable="false"
         show-icon
-        title="正在重新巡检，当前显示上次巡检结果"
+        title="正在重新检查，当前显示上次结果"
       />
     </div>
     <div v-else-if="staleError" class="restock__notice">
@@ -552,13 +552,13 @@ onBeforeUnmount(() => {
         type="warning"
         :closable="false"
         show-icon
-        title="本次巡检失败，显示上次巡检结果"
+        title="本次检查失败，显示上次结果"
       />
       <el-button link type="primary" @click="fetchSuggestions(true)">重试</el-button>
     </div>
 
     <div v-if="!items.length && loading" class="restock__loading" aria-busy="true">
-      <p class="restock__loading-text">正在巡检库存…</p>
+      <p class="restock__loading-text">正在检查库存…</p>
       <div class="restock__grid">
         <div v-for="index in 3" :key="index" class="panel restock__card">
           <el-skeleton :rows="4" animated />
@@ -573,15 +573,15 @@ onBeforeUnmount(() => {
     >
       <template #action>
         <el-button type="primary" :loading="loading" @click="fetchSuggestions(true)">
-          重新巡检
+          重新检查
         </el-button>
       </template>
     </EmptyState>
 
     <EmptyState
       v-else-if="!visibleItems.length"
-      :title="`暂无${currentTierLabel}建议`"
-      description="该等级当前没有建议。"
+      :title="`当前没有${currentTierLabel}建议`"
+      description="当前筛选下没有建议。"
     >
       <template #action>
         <el-button @click="tierFilter = 'all'">查看全部</el-button>
@@ -654,7 +654,7 @@ onBeforeUnmount(() => {
             <dd>{{ item.current_stock }}{{ item.unit }}</dd>
           </div>
           <div class="restock__metric">
-            <dt>安全库存线</dt>
+            <dt>安全库存</dt>
             <dd>{{ item.safety_stock }}{{ item.unit }}</dd>
           </div>
           <div class="restock__metric">
@@ -675,7 +675,7 @@ onBeforeUnmount(() => {
 
         <section v-if="item.teaching_context" class="restock__teaching">
           <div class="restock__teaching-head">
-            <span class="restock__teaching-title">教学上下文</span>
+            <span class="restock__teaching-title">相关课次</span>
             <span
               v-if="item.teaching_context.unlinked"
               class="status-tag status-tag--info"
@@ -683,7 +683,7 @@ onBeforeUnmount(() => {
               未关联课次
             </span>
             <span v-else class="status-tag status-tag--info">
-              覆盖 {{ item.teaching_context.session_count }} 次课
+              涉及 {{ item.teaching_context.session_count }} 次课
             </span>
             <span
               v-if="!item.teaching_context.unlinked"
@@ -696,7 +696,7 @@ onBeforeUnmount(() => {
               v-if="item.teaching_context.consequence_degraded"
               class="status-tag status-tag--warning"
             >
-              已降级
+              备用规则
             </span>
           </div>
           <ul
@@ -719,15 +719,15 @@ onBeforeUnmount(() => {
         <footer class="restock__foot">
           <dl class="restock__meta">
             <div class="restock__meta-item">
-              <dt>近 7 天净消耗</dt>
+              <dt>近 7 天消耗</dt>
               <dd>{{ item.q7 }}{{ item.unit }}</dd>
             </div>
             <div class="restock__meta-item">
-              <dt>日均速率</dt>
+              <dt>日均用量</dt>
               <dd>{{ formatRate(item) }}</dd>
             </div>
             <div class="restock__meta-item">
-              <dt>可支撑</dt>
+              <dt>预计可用</dt>
               <dd>{{ formatDays(item.days_of_supply) }}</dd>
             </div>
           </dl>
@@ -744,15 +744,15 @@ onBeforeUnmount(() => {
 
         <div class="restock__rationale">
           <div class="restock__rationale-head">
-            <span class="restock__rationale-title">判断依据</span>
+            <span class="restock__rationale-title">计算说明</span>
             <span class="status-tag" :class="RATIONALE_SOURCE_META[item.rationale_source]?.tagClass">
               {{ RATIONALE_SOURCE_META[item.rationale_source]?.label ?? item.rationale_source }}
             </span>
             <span v-if="item.rationale_degraded" class="status-tag status-tag--warning">
-              已降级
+              备用规则
             </span>
             <span v-if="item.computed_at" class="restock__rationale-time">
-              数据时点 {{ formatGeneratedAt(item.computed_at) }}
+              数据时间 {{ formatGeneratedAt(item.computed_at) }}
             </span>
           </div>
           <p class="restock__rationale-text">{{ item.rationale }}</p>
@@ -812,7 +812,7 @@ onBeforeUnmount(() => {
             <dd>{{ restockDialog.item.current_stock }}{{ restockDialog.item.unit }}</dd>
           </div>
           <div class="restock__summary-row">
-            <dt>安全库存线</dt>
+            <dt>安全库存</dt>
             <dd>{{ restockDialog.item.safety_stock }}{{ restockDialog.item.unit }}</dd>
           </div>
           <div class="restock__summary-row">

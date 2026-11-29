@@ -432,7 +432,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
   <div class="accounts">
     <PageHeader
       title="账号与角色"
-      description="创建、编辑、停用账号，授予或撤销角色，分配主班。"
+      description="创建、编辑、停用账号，设置角色和所属班级。"
       :breadcrumb="['设置', '账号与角色']"
     >
       <template #actions>
@@ -477,7 +477,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="class_name" label="主班" min-width="120" />
+        <el-table-column prop="class_name" label="所属班级" min-width="120" />
         <el-table-column label="状态" width="100">
           <template #default="{ row }">
             <span
@@ -488,7 +488,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="首登改密" width="100">
+        <el-table-column label="首次登录改密" width="120">
           <template #default="{ row }">
             <span v-if="row.must_change_password" class="status-tag status-tag--warning">待改密</span>
             <span v-else class="accounts__muted">—</span>
@@ -544,12 +544,12 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
             <el-option v-for="role in assignableRoles" :key="role" :label="ROLE_LABELS[role]" :value="role" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="isSuperAdmin" label="主班">
+        <el-form-item v-if="isSuperAdmin" label="所属班级">
           <el-select v-model="createForm.class_id" class="accounts__full">
             <el-option v-for="item in classes" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
-        <el-form-item v-else label="主班">
+        <el-form-item v-else label="所属班级">
           <span class="accounts__muted">{{ userStore.activeClass?.name ?? '当前班级' }}</span>
         </el-form-item>
       </el-form>
@@ -568,7 +568,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
         <el-form-item label="姓名">
           <el-input v-model="editForm.name" maxlength="64" />
         </el-form-item>
-        <el-form-item label="主班">
+        <el-form-item label="所属班级">
           <el-select v-model="editForm.class_id" class="accounts__full" :disabled="!isSuperAdmin">
             <el-option v-for="item in classes" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
@@ -580,7 +580,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
       </template>
     </el-dialog>
 
-    <el-dialog v-model="rolesVisible" title="角色授予" width="420px" :close-on-click-modal="false">
+    <el-dialog v-model="rolesVisible" title="设置角色" width="420px" :close-on-click-modal="false">
       <el-alert v-if="rolesError" type="error" :closable="false" show-icon :title="rolesError" class="accounts__alert" />
       <p class="accounts__muted">{{ rolesForm.name }}（{{ rolesForm.account }}）</p>
       <el-checkbox-group v-model="rolesForm.roles">

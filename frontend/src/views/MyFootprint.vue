@@ -83,7 +83,7 @@ async function fetchFootprint() {
     totalCount.value = Number(data.requisition_count) || 0
     appliedWindow.value = requested
   } else {
-    error.value = '足迹读取失败，请稍后重试。'
+    error.value = '领用记录读取失败，请稍后重试。'
   }
   if (signalResult.status === 'fulfilled') {
     classSignal.value = signalResult.value.data
@@ -106,7 +106,7 @@ onMounted(fetchFootprint)
 
 <template>
   <div class="footprint">
-    <PageHeader title="我的耗材足迹" :breadcrumb="['领用管理', '我的耗材足迹']">
+    <PageHeader title="我的领用记录" :breadcrumb="['领用管理', '我的领用记录']">
       <template #actions>
         <el-radio-group
           v-model="windowDays"
@@ -127,9 +127,9 @@ onMounted(fetchFootprint)
     <section class="panel footprint__block footprint__signal" aria-live="polite">
       <div class="footprint__block-head">
         <div class="footprint__signal-heading">
-          <h2 class="footprint__block-title">班级消耗信号</h2>
+          <h2 class="footprint__block-title">班级消耗趋势</h2>
           <span class="footprint__block-meta">
-            近 {{ signalWindow }} 天 · 匿名聚合
+            近 {{ signalWindow }} 天 · 班级汇总
           </span>
         </div>
         <span
@@ -147,7 +147,7 @@ onMounted(fetchFootprint)
         <span class="footprint__signal-badge">暂不可用</span>
       </div>
       <div v-else-if="classSignal?.insufficient" class="footprint__signal-empty">
-        <span class="footprint__signal-badge">样本不足</span>
+        <span class="footprint__signal-badge">参与人数不足</span>
         <span class="footprint__signal-note">
           至少 {{ classSignal.threshold.min_requesters }} 人参与后展示
         </span>
@@ -215,12 +215,12 @@ onMounted(fetchFootprint)
 
     <section v-if="!items.length" class="panel footprint__state">
       <div v-if="loading" class="footprint__skeleton" aria-busy="true">
-        <p class="footprint__placeholder">正在汇总本人足迹…</p>
+        <p class="footprint__placeholder">正在读取本人领用记录…</p>
         <el-skeleton :rows="5" animated />
       </div>
       <EmptyState
         v-else-if="error"
-        title="本人足迹暂时不可用"
+        title="领用记录暂时不可用"
         :description="error"
       >
         <template #action>
@@ -310,7 +310,7 @@ onMounted(fetchFootprint)
               class="footprint__support"
               :class="{ 'footprint__support--pending': !hasSupport(row.support) }"
             >
-              <span class="footprint__support-label">可支撑</span>
+              <span class="footprint__support-label">预计可用</span>
               <span class="footprint__support-value">{{ supportText(row.support) }}</span>
               <span v-if="supportMeta(row.support)" class="footprint__support-meta">
                 {{ supportMeta(row.support) }}

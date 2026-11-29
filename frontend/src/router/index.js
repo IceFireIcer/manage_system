@@ -27,7 +27,7 @@ const routes = [
         name: 'dashboard',
         component: () => import('../views/Dashboard.vue'),
         meta: {
-          title: '工作台',
+          title: '首页',
           permission: 'dashboard.view',
           nav: { group: 'dashboard', icon: 'Odometer', order: 1 },
         },
@@ -37,7 +37,7 @@ const routes = [
         name: 'overview',
         component: () => import('../views/Overview.vue'),
         meta: {
-          title: '库存总览',
+          title: '库存概览',
           permission: 'inventory.view',
           nav: { group: 'inventory', icon: 'Box', order: 1 },
         },
@@ -57,9 +57,14 @@ const routes = [
         name: 'records',
         component: () => import('../views/Records.vue'),
         meta: {
-          title: '记录查询',
+          title: '领用记录',
           permission: 'record.view',
-          nav: { group: 'requisition', icon: 'Tickets', order: 2, studentTitle: '我的记录' },
+          nav: {
+            group: 'requisition',
+            icon: 'Tickets',
+            order: 2,
+            studentTitle: '我的领用记录',
+          },
         },
       },
       {
@@ -77,7 +82,7 @@ const routes = [
         name: 'footprint',
         component: () => import('../views/MyFootprint.vue'),
         meta: {
-          title: '我的耗材足迹',
+          title: '我的领用记录',
           nav: { group: 'requisition', icon: 'DataLine', order: 4 },
         },
       },
@@ -132,7 +137,7 @@ const routes = [
         name: 'consumption',
         component: () => import('../views/Consumption.vue'),
         meta: {
-          title: '消耗汇总',
+          title: '消耗统计',
           permission: 'consumption.view',
           nav: { group: 'analysis', icon: 'TrendCharts', order: 2 },
         },
@@ -142,7 +147,7 @@ const routes = [
         name: 'semester-close',
         component: () => import('../views/SemesterClose.vue'),
         meta: {
-          title: '学期结账',
+          title: '学期汇总',
           permission: 'report.view',
           nav: { group: 'analysis', icon: 'Files', order: 3 },
         },
@@ -182,7 +187,7 @@ const routes = [
         name: 'settings-permissions',
         component: () => import('../views/Permissions.vue'),
         meta: {
-          title: '权限与页面',
+          title: '角色权限',
           permission: 'permission.manage',
           nav: { group: 'settings', icon: 'Lock', order: 3 },
         },
@@ -192,7 +197,7 @@ const routes = [
         name: 'settings-llm',
         component: () => import('../views/LlmSettings.vue'),
         meta: {
-          title: 'LLM 配置',
+          title: 'AI 助手设置',
           permission: 'llm.manage',
           nav: { group: 'settings', icon: 'MagicStick', order: 4 },
         },
@@ -202,7 +207,7 @@ const routes = [
         name: 'settings-prompts',
         component: SettingsPlaceholder,
         meta: {
-          title: '提示词与工具',
+          title: 'AI 指令与工具',
           permission: 'llm.manage',
           nav: { group: 'settings', icon: 'ChatDotRound', order: 5 },
         },
@@ -222,7 +227,7 @@ const routes = [
         name: 'settings-audit',
         component: () => import('../views/Audit.vue'),
         meta: {
-          title: '审计',
+          title: '操作审计',
           permission: 'audit.view',
           nav: { group: 'settings', icon: 'Document', order: 7 },
         },

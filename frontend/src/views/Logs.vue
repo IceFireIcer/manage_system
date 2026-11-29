@@ -31,7 +31,7 @@ const SUMMARY_FIELDS = {
   spec: '规格',
   unit: '单位',
   location: '存放位置',
-  safety_stock: '安全库存线',
+  safety_stock: '安全库存',
   current_stock: '当前库存',
   status: '状态',
   account: '账号',
@@ -600,7 +600,7 @@ onBeforeUnmount(() => {
       <EmptyState
         v-else-if="!logs.length"
         :title="hasFilters ? '没有符合条件的记录' : '暂无操作日志'"
-        :description="hasFilters ? '调整条件后重新查询。' : '产生操作后会记录在此。'"
+        :description="hasFilters ? '调整条件后重新查询。' : '有相关操作后会记录在这里。'"
       >
         <template #action>
           <el-button v-if="hasFilters" @click="handleReset">清除筛选</el-button>

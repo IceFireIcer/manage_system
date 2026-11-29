@@ -271,7 +271,7 @@ onMounted(async () => {
 
 <template>
   <div class="classes-page">
-    <PageHeader title="班级与学期" description="维护班级、学期与教师分配，切换顶栏班级后业务数据随之切换。" />
+    <PageHeader title="班级与学期" description="管理班级、学期和任课教师。切换顶栏班级后，各页面会按所选班级显示数据。" />
 
     <el-row :gutter="16">
       <el-col :xs="24" :md="8">

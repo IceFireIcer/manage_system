@@ -76,7 +76,7 @@ async function loadPreview() {
     })
     preview.value = data
   } catch {
-    error.value = '结账摘要加载失败，请稍后重试。'
+    error.value = '汇总数据加载失败，请稍后重试。'
   } finally {
     loadingPreview.value = false
   }
@@ -105,9 +105,9 @@ async function handleExport() {
     link.click()
     document.body.removeChild(link)
     window.URL.revokeObjectURL(url)
-    ElMessage.success('结账包已生成')
+    ElMessage.success('汇总文件已生成')
   } catch {
-    error.value = '结账包生成失败，请稍后重试。'
+    error.value = '汇总文件生成失败，请稍后重试。'
   } finally {
     exporting.value = false
   }
@@ -118,7 +118,7 @@ onMounted(loadPreview)
 
 <template>
   <div class="semester-close">
-    <PageHeader title="学期结账" :breadcrumb="['分析', '学期结账']">
+    <PageHeader title="学期汇总" :breadcrumb="['库存分析', '学期汇总']">
       <template #actions>
         <el-button type="primary" :loading="exporting" @click="handleExport">
           生成下载

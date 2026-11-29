@@ -28,7 +28,7 @@ import HelpDrawer from '../components/HelpDrawer.vue'
 import AssistantWidget from '../components/AssistantWidget.vue'
 
 const GROUP_META = {
-  inventory: { label: '库存总览', icon: Box, order: 1 },
+  inventory: { label: '库存概览', icon: Box, order: 1 },
   requisition: { label: '领用管理', icon: Tickets, order: 2 },
   teaching: { label: '教学计划', icon: Reading, order: 2.5 },
   analysis: { label: '库存分析', icon: TrendCharts, order: 3 },
@@ -145,7 +145,7 @@ const dashboardItem = computed(() => {
     .getRoutes()
     .find((item) => item.meta?.nav?.group === 'dashboard')
   if (!record) return null
-  return { path: record.path, title: record.meta?.title ?? '工作台' }
+  return { path: record.path, title: record.meta?.title ?? '首页' }
 })
 
 function handleResize() {
@@ -487,7 +487,7 @@ onBeforeUnmount(() => {
         <button
           class="layout__icon-button layout__help"
           type="button"
-          aria-label="使用帮助与故障联络"
+          aria-label="使用帮助"
           @click="helpOpen = true"
         >
           <el-icon :size="18"><QuestionFilled /></el-icon>

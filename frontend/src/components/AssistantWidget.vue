@@ -359,8 +359,8 @@ onBeforeUnmount(() => {
         <div v-if="!messages.length && !sending && !actions.length" class="assistant__hello">
           <p>你好，我是 AI 助手。</p>
           <p>
-            我可以基于当前页面与班级的聚合数据回答问题；涉及修改或领用等操作时，
-            只会生成待确认卡片或预填链接，不会自动提交。
+            我可以回答当前页面和班级的数据问题。涉及修改或领用时，
+            只会生成待确认卡片或打开已填好的页面，不会自动提交。
           </p>
         </div>
         <div
@@ -378,7 +378,7 @@ onBeforeUnmount(() => {
                 class="assistant__toolcall"
                 :class="{ 'is-error': !call.ok }"
               >
-                只读工具 · {{ call.label || call.name }}{{ call.ok ? '' : '（失败）' }}
+                查询工具 · {{ call.label || call.name }}{{ call.ok ? '' : '（失败）' }}
               </span>
             </div>
           </div>
@@ -451,7 +451,7 @@ onBeforeUnmount(() => {
           :rows="2"
           resize="none"
           maxlength="4000"
-          placeholder="询问当前页面的聚合数据…"
+          placeholder="输入问题，例如：本周领用了多少耗材？"
           @keydown.enter.exact.prevent="send"
         />
         <el-button
