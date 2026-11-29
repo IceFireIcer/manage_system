@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 
 import api from '../api'
+import loginVisual from '../assets/login-visual.jpg'
 import { useUserStore } from '../stores/user'
 import HelpDrawer from '../components/HelpDrawer.vue'
 import { announce } from '../utils/announcer'
@@ -179,113 +180,126 @@ onMounted(() => {
 
 <template>
   <div class="login" @focusin="keepFocusedFieldVisible">
-    <div class="login__ambient" aria-hidden="true" />
-    <main class="panel login__card" :aria-busy="checking">
-      <header class="login__brand">
-        <span class="login__mark">
-          <el-icon :size="24"><Box /></el-icon>
-        </span>
-        <h1 class="login__title">班级实训耗材智能管理系统</h1>
+    <div class="login__shell">
+      <aside class="login__visual" aria-hidden="true">
+        <div class="login__visual-frame">
+          <img class="login__visual-image" :src="loginVisual" alt="" />
+          <div class="login__visual-overlay" />
+          <div class="login__visual-caption">
+            <span class="login__visual-mark">
+              <el-icon :size="18"><Box /></el-icon>
+            </span>
+            <span class="login__visual-title">实训耗材 · 教学保障</span>
+          </div>
+        </div>
+      </aside>
 
-      </header>
+      <main class="login__panel" :aria-busy="checking">
+        <div class="login__content">
+          <header class="login__brand">
+            <span class="login__mark">
+              <el-icon :size="24"><Box /></el-icon>
+            </span>
+            <h1 class="login__title">班级实训耗材智能管理系统</h1>
+          </header>
 
-      <p v-if="checking" class="login__status" role="status">正在连接系统…</p>
+          <p v-if="checking" class="login__status" role="status">正在连接系统…</p>
 
-      <div v-else-if="connectionError" class="login__notice" role="alert">
-        <span>暂时无法连接系统</span>
-        <el-button link type="primary" @click="checkSession">重试</el-button>
-      </div>
+          <div v-else-if="connectionError" class="login__notice" role="alert">
+            <span>暂时无法连接系统</span>
+            <el-button link type="primary" @click="checkSession">重试</el-button>
+          </div>
 
-      <el-alert
-        v-if="bootstrapNotice"
-        :title="bootstrapTitle"
-        :description="bootstrapMessage"
-        type="warning"
-        :closable="false"
-        show-icon
-        class="login__bootstrap"
-      />
-
-      <el-form
-        ref="formRef"
-        :model="form"
-        :rules="rules"
-        label-position="top"
-        class="login__form"
-
-      >
-        <el-alert
-          v-if="formError"
-          :title="formError"
-          :description="formErrorHint"
-          type="error"
-          :closable="false"
-          show-icon
-          class="login__error"
-          role="alert"
-        >
-          <template #default>
-            <p v-if="lastRequestId" class="login__error-trace">
-              请求编号
-              <code class="login__request-id" tabindex="0">{{ lastRequestId }}</code>
-              <el-button link type="primary" @click="copyLoginRequest">复制请求编号</el-button>
-            </p>
-          </template>
-        </el-alert>
-
-        <el-form-item label="账号" prop="account">
-          <el-input
-            ref="accountRef"
-            v-model="form.account"
-            placeholder="请输入账号"
-            autocomplete="username"
-            :disabled="submitting"
-            @keyup.enter="handleSubmit"
+          <el-alert
+            v-if="bootstrapNotice"
+            :title="bootstrapTitle"
+            :description="bootstrapMessage"
+            type="warning"
+            :closable="false"
+            show-icon
+            class="login__bootstrap"
           />
-        </el-form-item>
 
-        <el-form-item label="密码" prop="password">
-          <el-input
-            ref="passwordRef"
-            v-model="form.password"
-            :type="passwordType"
-            placeholder="请输入密码"
-            autocomplete="current-password"
-            :disabled="submitting"
-            class="login__password"
-            @keyup.enter="handleSubmit"
+          <el-form
+            ref="formRef"
+            :model="form"
+            :rules="rules"
+            label-position="top"
+            class="login__form"
           >
-            <template #suffix>
-              <button
-                type="button"
-                class="login__password-toggle"
-                :aria-label="toggleLabel"
-                :aria-pressed="passwordVisible"
-                @click="passwordVisible = !passwordVisible"
+            <el-alert
+              v-if="formError"
+              :title="formError"
+              :description="formErrorHint"
+              type="error"
+              :closable="false"
+              show-icon
+              class="login__error"
+              role="alert"
+            >
+              <template #default>
+                <p v-if="lastRequestId" class="login__error-trace">
+                  请求编号
+                  <code class="login__request-id" tabindex="0">{{ lastRequestId }}</code>
+                  <el-button link type="primary" @click="copyLoginRequest">复制请求编号</el-button>
+                </p>
+              </template>
+            </el-alert>
 
+            <el-form-item label="账号" prop="account">
+              <el-input
+                ref="accountRef"
+                v-model="form.account"
+                placeholder="请输入账号"
+                autocomplete="username"
+                :disabled="submitting"
+                @keyup.enter="handleSubmit"
+              />
+            </el-form-item>
+
+            <el-form-item label="密码" prop="password">
+              <el-input
+                ref="passwordRef"
+                v-model="form.password"
+                :type="passwordType"
+                placeholder="请输入密码"
+                autocomplete="current-password"
+                :disabled="submitting"
+                class="login__password"
+                @keyup.enter="handleSubmit"
               >
-                {{ toggleLabel }}
-              </button>
-            </template>
-          </el-input>
-        </el-form-item>
+                <template #suffix>
+                  <button
+                    type="button"
+                    class="login__password-toggle"
+                    :aria-label="toggleLabel"
+                    :aria-pressed="passwordVisible"
+                    @click="passwordVisible = !passwordVisible"
+                  >
+                    {{ toggleLabel }}
+                  </button>
+                </template>
+              </el-input>
+            </el-form-item>
 
-        <el-button
-          type="primary"
-          class="login__submit"
-          :loading="submitting"
-          :disabled="checking"
-          @click="handleSubmit"
-        >
-          {{ submitting ? '登录中…' : '登录' }}
-        </el-button>
-      </el-form>
+            <el-button
+              type="primary"
+              class="login__submit"
+              :loading="submitting"
+              :disabled="checking"
+              @click="handleSubmit"
+            >
+              {{ submitting ? '登录中…' : '登录' }}
+            </el-button>
+          </el-form>
 
-      <p class="login__footnote">账号由部署方或班委分配</p>
-      <button type="button" class="login__help" @click="helpOpen = true">
-        使用帮助
-      </button>
-    </main>
+          <p class="login__footnote">账号由部署方或班委分配</p>
+          <button type="button" class="login__help" @click="helpOpen = true">
+            使用帮助
+          </button>
+        </div>
+      </main>
+    </div>
 
     <HelpDrawer v-model="helpOpen" />
   </div>
@@ -293,64 +307,120 @@ onMounted(() => {
 
 <style scoped>
 .login {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  --login-gutter: clamp(16px, 2.2vw, 30px);
   min-height: 100vh;
-  padding: 32px 24px;
-  overflow: hidden;
+  padding: var(--login-gutter);
   background: var(--page);
 }
 
-.login__ambient {
+.login__shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(420px, 0.88fr);
+  max-width: 1440px;
+  min-height: calc(100vh - var(--login-gutter) - var(--login-gutter));
+  margin: 0 auto;
+}
+
+.login__visual {
+  min-width: 0;
+  padding: 10px;
+}
+
+.login__visual-frame {
+  position: relative;
+  height: 100%;
+  min-height: 560px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--surface-muted);
+}
+
+.login__visual-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.login__visual-overlay {
   position: absolute;
   inset: 0;
-  background: radial-gradient(720px 400px at 50% -6%, var(--brand-glow), transparent 68%);
+  border-radius: 28px;
+  background: linear-gradient(180deg, rgb(15 23 42 / 0%) 38%, rgb(15 23 42 / 68%) 100%);
   pointer-events: none;
 }
 
-.login__card {
-  position: relative;
-  z-index: 1;
+.login__visual-caption {
+  position: absolute;
+  right: 30px;
+  bottom: 26px;
+  left: 30px;
   display: flex;
-  flex-direction: column;
-  gap: 22px;
-  width: 400px;
-  max-width: 100%;
-  padding: 32px;
-  border-color: var(--line);
-  border-radius: 14px;
-  box-shadow: var(--shadow-md);
+  align-items: center;
+  gap: 10px;
+  color: #FFFFFF;
+}
+
+.login__visual-mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 8px;
+  color: #FFFFFF;
+}
+
+.login__visual-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.login__panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: clamp(32px, 5vw, 76px);
+}
+
+.login__content {
+  width: 100%;
+  max-width: 360px;
+  min-width: 0;
 }
 
 .login__brand {
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: 14px;
+  margin-bottom: 38px;
 }
 
 .login__mark {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
   background: var(--brand-mark-bg);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%);
   color: #FFFFFF;
 }
 
 .login__title {
   margin: 0;
-  font-size: 22px;
-  line-height: 30px;
+  font-size: 23px;
+  line-height: 1.35;
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   color: var(--text);
-  text-align: center;
   text-wrap: balance;
 }
 
@@ -359,7 +429,6 @@ onMounted(() => {
   font-size: 13px;
   line-height: 20px;
   color: var(--text-muted);
-  text-align: center;
 }
 
 .login__notice {
@@ -368,7 +437,7 @@ onMounted(() => {
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px;
-  border-radius: var(--radius-control);
+  border-radius: 10px;
   background: var(--danger-soft);
   color: var(--danger);
   font-size: 13px;
@@ -381,25 +450,48 @@ onMounted(() => {
 }
 
 .login__bootstrap {
-  margin-bottom: 0;
+  margin-bottom: 8px;
 }
 
 .login__form :deep(.el-form-item) {
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .login__form :deep(.el-form-item:last-of-type) {
-  margin-bottom: 20px;
+  margin-bottom: 22px;
 }
 
 .login__form :deep(.el-form-item__label) {
+  padding: 0 0 8px;
   color: var(--text-secondary);
   font-size: 13px;
+  line-height: 18px;
   font-weight: 500;
 }
 
 .login__form :deep(.el-input__wrapper) {
-  min-height: 40px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line) inset;
+  transition:
+    box-shadow var(--duration-hover) ease,
+    background-color var(--duration-hover) ease;
+}
+
+.login__form :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px var(--line-strong) inset;
+}
+
+.login__form :deep(.el-input__wrapper.is-focus) {
+  box-shadow:
+    0 0 0 1px var(--primary) inset,
+    0 0 0 3px rgb(29 90 214 / 8%);
+}
+
+.login__form :deep(.el-input__inner) {
+  font-size: 14px;
 }
 
 .login__error {
@@ -435,7 +527,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 40px;
+  height: 46px;
   padding: 0 4px;
   border: none;
   background: transparent;
@@ -444,6 +536,7 @@ onMounted(() => {
   font-size: 12px;
   line-height: 18px;
   cursor: pointer;
+  transition: color var(--duration-hover) ease;
 }
 
 .login__password-toggle:hover {
@@ -452,14 +545,16 @@ onMounted(() => {
 
 .login__submit {
   width: 100%;
-  height: 44px;
+  height: 46px;
+  border-radius: 10px;
   font-size: 15px;
+  font-weight: 500;
+  box-shadow: none;
+  transition: background-color var(--duration-hover) ease;
 }
 
 .login__footnote {
-  margin: 0;
-  padding-top: 18px;
-  border-top: 1px solid var(--line-soft);
+  margin: 26px 0 0;
   font-size: 12px;
   line-height: 18px;
   color: var(--text-muted);
@@ -467,48 +562,58 @@ onMounted(() => {
 }
 
 .login__help {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface-subtle);
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  margin-top: 4px;
+  padding: 8px;
+  border: none;
+  background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
   font-size: 13px;
   line-height: 20px;
+  text-align: center;
   cursor: pointer;
-  transition:
-    background-color var(--duration-hover) ease,
-    border-color var(--duration-hover) ease,
-    color var(--duration-hover) ease;
+  transition: color var(--duration-hover) ease;
 }
 
 .login__help:hover {
-  border-color: var(--primary-200);
-  background: var(--primary-50);
   color: var(--primary);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .login {
-    align-items: flex-start;
-    padding: 24px 12px 48px;
+    padding: 0;
   }
 
-  .login__card {
-    gap: 18px;
-    padding: 24px 20px 20px;
+  .login__shell {
+    display: block;
+    min-height: 100vh;
+  }
+
+  .login__visual {
+    display: none;
+  }
+
+  .login__panel {
+    min-height: 100vh;
+    padding: 40px 24px;
+  }
+}
+
+@media (max-width: 767px) {
+  .login__panel {
+    align-items: flex-start;
+    min-height: 100vh;
+    padding: 36px 20px 48px;
+  }
+
+  .login__brand {
+    margin-bottom: 32px;
   }
 
   .login__password-toggle {
-    min-height: 44px;
-  }
-
-  .login__help {
-    width: 100%;
     min-height: 44px;
   }
 
