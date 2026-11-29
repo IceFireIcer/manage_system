@@ -528,6 +528,10 @@ select {
   font-size: 14px;
 }
 
+.el-table__body-wrapper tr td.el-table__cell {
+  background-color: var(--surface);
+}
+
 .el-table__body-wrapper tr td.el-table-fixed-column--left,
 .el-table__body-wrapper tr td.el-table-fixed-column--right {
   z-index: calc(var(--el-table-index) + 2);
