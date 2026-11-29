@@ -377,21 +377,6 @@ select {
   min-width: 0;
 }
 
-.page-header__visual {
-  flex: 0 0 auto;
-  width: 96px;
-  height: 60px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--surface-muted);
-}
-
-.page-header__visual img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 
 .page-header__breadcrumb {
   margin-bottom: 6px;
@@ -920,11 +905,6 @@ select {
   }
 }
 
-@media (max-width: 1023px) {
-  .page-header__visual {
-    display: none;
-  }
-}
 
 @media (max-width: 767px) {
   .page {
@@ -937,9 +917,6 @@ select {
     gap: 12px;
   }
 
-  .page-header__visual {
-    display: none;
-  }
 
   .page-header__actions .el-button + .el-button {
     margin-left: 0;

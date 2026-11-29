@@ -10,7 +10,7 @@ import {
   TrendCharts,
 } from '@element-plus/icons-vue'
 import api from '../api'
-import dashboardVisual from '../assets/page-classroom.jpg'
+
 import { useUserStore } from '../stores/user'
 import { useAlertsStore } from '../stores/alerts'
 import PageHeader from '../components/PageHeader.vue'
@@ -303,7 +303,7 @@ onMounted(() => loadData())
 
 <template>
   <div class="dashboard" v-loading="loading">
-    <PageHeader title="首页" :image="dashboardVisual">
+    <PageHeader title="首页">
       <template #actions>
         <el-button :loading="refreshing" @click="loadData({ silent: true })">
           <el-icon :size="16"><Refresh /></el-icon>

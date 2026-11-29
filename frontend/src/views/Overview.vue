@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api'
-import overviewVisual from '../assets/page-warehouse.jpg'
+
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import InventoryAuditDrawer from '../components/InventoryAuditDrawer.vue'
@@ -490,7 +490,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="overview">
-    <PageHeader title="库存概览" :image="overviewVisual">
+    <PageHeader title="库存概览">
       <template #actions>
         <el-button v-if="isStudent" @click="router.push('/records')">查看我的领用记录</el-button>
         <el-button :loading="refreshing" @click="fetchOverview()">
