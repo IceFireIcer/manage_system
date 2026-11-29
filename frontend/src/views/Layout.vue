@@ -44,22 +44,7 @@ const ROLE_LABEL = {
   student: '学生',
 }
 
-const AVATAR_ROLE = {
-  super_admin: 'admin',
-}
-
-const userInitial = computed(() => {
-  const name = userStore.user?.name?.trim()
-  return name ? name.slice(0, 1) : '·'
-})
-
 const effectiveRole = computed(() => userStore.activeRole ?? userStore.user?.role)
-
-const avatarClass = computed(() => {
-  const role = effectiveRole.value
-  if (!role) return ''
-  return `layout__avatar--${AVATAR_ROLE[role] ?? role}`
-})
 
 const accountRole = computed(
   () => ROLE_LABEL[effectiveRole.value] ?? userStore.roleName ?? '',
@@ -541,9 +526,7 @@ onBeforeUnmount(() => {
             aria-label="账号菜单"
             aria-haspopup="menu"
           >
-            <span class="layout__avatar" :class="avatarClass" aria-hidden="true">
-              {{ userInitial }}
-            </span>
+            <el-icon class="layout__account-icon" :size="20"><User /></el-icon>
             <span class="layout__account-text">
               <span class="layout__user-name" :title="userStore.user?.name">
                 {{ userStore.user?.name }}
@@ -942,43 +925,10 @@ onBeforeUnmount(() => {
   background: var(--surface-muted);
 }
 
-.layout__avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.layout__account-icon {
+  display: none;
   flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--surface-muted);
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.layout__avatar--admin {
-  background: var(--success-soft);
-  color: var(--success);
-}
-
-.layout__avatar--teacher {
-  background: var(--info-soft);
-  color: var(--info);
-}
-
-.layout__avatar--student {
-  background: var(--surface-muted);
-  color: var(--text-secondary);
-}
-
-.layout__avatar--super_admin {
-  background: var(--info-soft);
-  color: var(--info);
-}
-
-.layout__avatar--class_committee {
-  background: var(--success-soft);
-  color: var(--success);
+  color: var(--text-muted);
 }
 
 .layout__account-text {
@@ -1218,8 +1168,14 @@ onBeforeUnmount(() => {
   }
 
   .layout__account {
+    width: 44px;
     height: 44px;
-    padding: 4px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .layout__account-icon {
+    display: inline-flex;
   }
 
   .layout__account-text,
