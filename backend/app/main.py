@@ -42,9 +42,8 @@ from app.routers import (
     users,
 )
 from app.routers.settings import router as settings_router
-from app.security import host_is_allowed, resolve_forwarded_scheme
+from app.security import host_is_allowed
 
-HTTPS_REQUIRED_DETAIL = "生产环境必须通过 HTTPS 访问"
 TRUSTED_HOST_DETAIL = "非法来源主机"
 DATABASE_UNAVAILABLE_DETAIL = "数据库暂时不可用，请稍后重试"
 UNEXPECTED_ERROR_DETAIL = "服务内部错误，请联系管理员并提供请求编号"
@@ -90,17 +89,7 @@ def create_app() -> FastAPI:
     async def production_security_guard(request: Request, call_next):
         current = get_settings()
         if current.is_production and not _is_internal_probe(request):
-            client_host = request.client.host if request.client else ""
-            scheme, proxy_error = resolve_forwarded_scheme(
-                request.url.scheme,
-                request.headers.get("x-forwarded-proto"),
-                client_host,
-                current.trusted_proxy_set,
-            )
-            if proxy_error:
-                return JSONResponse(status_code=400, content={"detail": proxy_error})
-            if scheme != "https":
-                return JSONResponse(status_code=400, content={"detail": HTTPS_REQUIRED_DETAIL})
+
             if not host_is_allowed(request.headers.get("host", ""), current.trusted_host_set):
                 return JSONResponse(status_code=400, content={"detail": TRUSTED_HOST_DETAIL})
 

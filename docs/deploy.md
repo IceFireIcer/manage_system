@@ -39,25 +39,13 @@ sudo apt-get update && sudo apt-get install -y docker-compose-plugin
 git clone https://github.com/IceFireIcer/manage_system.git
 cd manage_system
 
-# 方式 A（推荐，不执行任何仓库脚本）：仅首次创建 .env 并生成全部生产密钥
-if [ ! -f .env ]; then
-  cp .env.example .env
-  for key in MYSQL_ROOT_PASSWORD MYSQL_APP_PASSWORD MYSQL_MIGRATE_PASSWORD MYSQL_BACKUP_PASSWORD; do
-    sed -i "s|^${key}=.*|${key}=$(openssl rand -hex 16)|" .env
-  done
-  for key in JWT_SECRET_KEY SETTINGS_ENCRYPTION_KEY; do
-    sed -i "s|^${key}=.*|${key}=$(openssl rand -hex 32)|" .env
-  done
-  chmod 600 .env
-fi
-# 生成后请妥善备份 .env；数据库数据卷初始化后不要重新生成这些值
-
-# 方式 B：运行仓库初始化脚本（bash 调用即可，不需要 chmod / 可执行位）
-bash scripts/init-env.sh
+# 生成生产密钥（Python 脚本，跨平台，不依赖 bash/openssl/sed）
+python3 scripts/init_env.py
 # 已存在 .env 时只补齐空值/占位值，不会覆盖已配置的密钥
+# 生成后请妥善备份 .env；数据库数据卷初始化后不要重新生成这些值
 ```
 
-> 如果 `./scripts/init-env.sh` 报 `Permission denied`，说明文件在 Git 中没有可执行位；改用 `bash scripts/init-env.sh` 即可，不需要 `chmod +x`。
+> 服务器只装 Docker 也能运行该脚本：Ubuntu 22.04/24.04 自带 Python 3。若系统没有 `python3`，可用任意 Python 3.10+ 执行。
 
 **第 3 步：拉取 GHCR 镜像并启动（不要构建）**
 
@@ -71,13 +59,20 @@ docker compose up -d
 docker compose ps
 ```
 
+也可用一条命令完成密钥生成、拉取与启动：
+
+```bash
+python3 scripts/deploy.py
+```
+
 镜像名必须是 `ghcr.io/icefireicer/labstock-api` 与 `ghcr.io/icefireicer/labstock-web`。若 `pull` 报 404 或镜像名不匹配，先核对 `docker compose config | grep "image: ghcr.io"`，并确认仓库地址不是 `IceFirerer` 等拼写错误。
 
 首次启动约 1-3 分钟：
 
-1. `db` 容器初始化 `manage_system` 库（utf8mb4），健康检查通过后才启动 `backend`
-2. `backend` 执行 `alembic upgrade head` 建四张核心表，再执行 `scripts/bootstrap_admin.py` 创建管理员（幂等）
-3. `web`（nginx）等待 `backend` 健康后启动并监听 `WEB_PORT`（默认 4900）
+1. `db` 容器初始化 `manage_system` 库（utf8mb4），健康检查通过
+2. `db-init` 服务以 Python 幂等创建/修复应用、迁移、备份三个最小权限账号（不依赖 MySQL 首次初始化钩子，已有数据卷也会自动补齐）
+3. `backend` 执行 `alembic upgrade head` 建四张核心表，再执行 `scripts/bootstrap_admin.py` 创建管理员（幂等）
+4. `web`（nginx）等待 `backend` 健康后启动并监听 `WEB_PORT`（默认 4900）
 
 **第 4 步：获取管理员初始密码**
 
@@ -92,11 +87,11 @@ docker compose logs backend | grep bootstrap
 - 已存在启用的管理员时日志为 `[bootstrap] 管理员账号已存在，跳过`；`ADMIN_INIT_PASSWORD` 不会重置已有账号密码
 - 修改初始密码的方法见 [README「管理员初始化」](../README.md#管理员初始化)
 
-访问 `http://<服务器IP>:4900/` 登录（演示/联调）；**正式环境必须按第 5.1 节叠加 `docker-compose.https.yml` 以 HTTPS 访问**；新建耗材档案与用户后即可开始日常使用。
+访问 `http://<服务器IP>:4900/` 登录（演示/联调）；**正式环境请按第 5.1 节配置 Caddy/外部反向代理提供 HTTPS 域名访问**（后端容器内部继续走 HTTP）；新建耗材档案与用户后即可开始日常使用。
 
 > GHCR 包默认私有：可在 GitHub Packages 将 `labstock-api` / `labstock-web` 设为 public；或服务器使用带 `read:packages` 权限的 PAT 执行 `docker login ghcr.io -u <GitHub 用户名>`。拉取慢时优先按第 3.1 节加速或重试；仍失败时再把镜像转存自有仓库。**本地构建不是服务器部署路径**，仅作无法访问 GHCR 时的临时手段（见 0.2）。
 
-> **安全提示**：Compose 内置的默认 `MYSQL_ROOT_PASSWORD` 与 `JWT_SECRET_KEY` 仅用于首次开箱启动，**不具备生产安全性**。生产部署按上面方式 A 或 `bash scripts/init-env.sh` 生成并填写 `.env` 密钥；数据库数据卷初始化后不要重新生成这些值。第 `1`~`14` 节为完整部署与运维说明：安装与首次启动已包含在本节，可跳过第 `3`~`6` 节；后续运维、升级、备份与排错仍按下文执行。
+> **安全提示**：Compose 内置的默认 `MYSQL_ROOT_PASSWORD` 与 `JWT_SECRET_KEY` 仅用于首次开箱启动，**不具备生产安全性**。生产部署运行 `python3 scripts/init_env.py` 生成并填写 `.env` 密钥；数据库数据卷初始化后不要重新生成这些值。第 `1`~`14` 节为完整部署与运维说明：安装与首次启动已包含在本节，可跳过第 `3`~`6` 节；后续运维、升级、备份与排错仍按下文执行。
 
 ### 0.2 可选：本地开发构建（服务器正式部署不使用）
 
@@ -240,20 +235,8 @@ scp manage_system.tar.gz <user>@<服务器IP>:/opt/manage_system/
 ```bash
 cd /opt/manage_system
 
-# 方式 A（推荐，不执行仓库脚本）：仅首次创建 .env 并生成全部生产密钥
-if [ ! -f .env ]; then
-  cp .env.example .env
-  for key in MYSQL_ROOT_PASSWORD MYSQL_APP_PASSWORD MYSQL_MIGRATE_PASSWORD MYSQL_BACKUP_PASSWORD; do
-    sed -i "s|^${key}=.*|${key}=$(openssl rand -hex 16)|" .env
-  done
-  for key in JWT_SECRET_KEY SETTINGS_ENCRYPTION_KEY; do
-    sed -i "s|^${key}=.*|${key}=$(openssl rand -hex 32)|" .env
-  done
-  chmod 600 .env
-fi
-
-# 方式 B：使用仓库脚本（bash 调用，无需 chmod / 执行位）
-bash scripts/init-env.sh
+# 生成生产密钥（Python 脚本，跨平台，不依赖 bash/openssl/sed）
+python3 scripts/init_env.py
 
 # 可选：指定首次创建的管理员账号/密码；不填则随机生成并打印到日志
 # ADMIN_INIT_ACCOUNT=admin
@@ -269,16 +252,16 @@ vi .env
 
 | 变量 | 说明 |
 | --- | --- |
-| `MYSQL_ROOT_PASSWORD` | MySQL root 密码，仅用于首次初始化与应急运维；应用连接改用 `MYSQL_APP_PASSWORD`（见 5.3）；生产必填，`init-env.sh` 自动生成 |
-| `MYSQL_APP_PASSWORD` / `MYSQL_MIGRATE_PASSWORD` / `MYSQL_BACKUP_PASSWORD` | 应用、迁移、备份三个最小权限账号密码；生产必填，`init-env.sh` 自动生成 |
-| `JWT_SECRET_KEY` | JWT 签名密钥，至少 32 位随机字符；变更后旧登录态失效；生产必填，`init-env.sh` 自动生成 |
-| `SETTINGS_ENCRYPTION_KEY` | LLM API Key 加密密钥；生产必填，`init-env.sh` 自动生成；已有加密数据后不要随意更换 |
+| `MYSQL_ROOT_PASSWORD` | MySQL root 密码，仅用于首次初始化与应急运维；应用连接改用 `MYSQL_APP_PASSWORD`（见 5.3）；生产必填，`init_env.py` 自动生成 |
+| `MYSQL_APP_PASSWORD` / `MYSQL_MIGRATE_PASSWORD` / `MYSQL_BACKUP_PASSWORD` | 应用、迁移、备份三个最小权限账号密码；生产必填，`init_env.py` 自动生成 |
+| `JWT_SECRET_KEY` | JWT 签名密钥，至少 32 位随机字符；变更后旧登录态失效；生产必填，`init_env.py` 自动生成 |
+| `SETTINGS_ENCRYPTION_KEY` | LLM API Key 加密密钥；生产必填，`init_env.py` 自动生成；已有加密数据后不要随意更换 |
 | `ADMIN_INIT_ACCOUNT` / `ADMIN_INIT_PASSWORD` / `ADMIN_INIT_NAME` | 首次创建的管理员账号、密码、姓名；仅首次创建生效 |
 | `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | OpenAI 兼容接口；留空则只用规则引擎 |
-| `APP_ENV` | 应用环境；`prod` 正式（强制 HTTPS/Secure Cookie 与密钥校验），`demo` 演示（可 HTTP，Cookie 不带 Secure） |
+| `APP_ENV` | 应用环境；`prod` 正式（启用密钥校验与 Secure Cookie，TLS 由 Caddy/外部反代终止），`demo` 演示（可 HTTP，Cookie 不带 Secure） |
 | `COOKIE_SECURE` | 登录 Cookie 的 `Secure` 属性；留空时随 `APP_ENV` 自动决定（prod 为 true） |
 | `TRUSTED_HOSTS` | 允许的来源主机，逗号分隔；留空不限制，正式建议填写公网域名 |
-| `TRUSTED_PROXIES` | 可信反向代理来源 IP/网段（支持 CIDR）；仅这些来源的 `X-Forwarded-Proto` 会被采信 |
+| `TRUSTED_PROXIES` | 可信反向代理来源 IP/网段（支持 CIDR）；仅这些来源的 `X-Forwarded-For` 会被采信，默认覆盖 Docker 私有网段 |
 | `WEB_PORT` | 对外 HTTP 端口，默认 `4900` |
 | `HTTPS_PORT` | 叠加 HTTPS 文件时对外 443 端口，默认 `443` |
 | `IMAGE_TAG` | 应用镜像版本标签，默认 `latest`；升级/回滚切换为 `sha-<short>` 或 `v*` 版本标签 |
@@ -304,16 +287,16 @@ example.com {
 
 要求：
 
-- `.env` 保持 `APP_ENV=prod`，设置 `TRUSTED_HOSTS=example.com`、`TRUSTED_PROXIES=172.16.0.0/12`（Docker 容器内网段）；
-- 不要叠加 `docker-compose.https.yml`；
-- `docker-compose.yml` 会把仓库的 `frontend/nginx.conf` 挂载进 web 容器，保留 Caddy 传来的 `X-Forwarded-Proto: https` 并转发给 backend；
+- `.env` 保持 `APP_ENV=prod`，设置 `TRUSTED_HOSTS=example.com`、`TRUSTED_PROXIES=172.16.0.0/12,10.0.0.0/8,192.168.0.0/16`（Docker 私有网段）；
+- 不要叠加 `docker-compose.https.yml`，避免与 Caddy 争用 443；
+- web 镜像内置 `nginx.conf`，会保留 Caddy 传来的 `X-Forwarded-Proto: https` 并转发给 backend；无需在宿主机挂载仓库配置文件；
 - 验证：`curl -fsS https://example.com/api/v1/health`，应返回 `{"status":"ok"}`。
 
 > Caddy 运行在宿主机时反代到 `127.0.0.1:4900`；如果 Caddy 在别的容器/主机，改成实际可访问的 `IP:4900`，并把对应网段加入 `TRUSTED_PROXIES`。
 
 #### 方式 B：内置 HTTPS overlay
 
-正式入口也可由 `docker-compose.https.yml` 叠加提供 TLS 终止、HTTP→HTTPS 跳转与安全响应头，应用层同时校验协议、代理与来源主机：
+正式入口也可由 `docker-compose.https.yml` 叠加提供 TLS 终止、HTTP→HTTPS 跳转与安全响应头；应用层只校验来源主机与 Secure Cookie，不再强制后端收到 HTTPS。与宿主机 Caddy 二选一，勿同时占用 443：
 
 1. 准备证书：将由 CA 签发的 `fullchain.pem` 与 `privkey.pem` 放入仓库根 `certs/`（仅放服务器，勿提交仓库）。自测可用自签证书临时验证：
 
@@ -324,7 +307,7 @@ example.com {
      -subj "/CN=<正式域名>"
    ```
 
-2. 在 `.env` 确认 `APP_ENV=prod`、`TRUSTED_HOSTS=<正式域名>`，并按实际反向代理网段设置 `TRUSTED_PROXIES`（Compose 默认 `172.16.0.0/12` 覆盖容器内网）。
+2. 在 `.env` 确认 `APP_ENV=prod`、`TRUSTED_HOSTS=<正式域名>`，并按实际反向代理网段设置 `TRUSTED_PROXIES`（Compose 默认已覆盖 `172.16.0.0/12,10.0.0.0/8,192.168.0.0/16` 私有网段）。
 3. 叠加启动并核对：
 
    ```bash
@@ -336,7 +319,7 @@ example.com {
 
    叠加文件挂载 `frontend/nginx.https.conf`：80 端口 301 跳转 443，443 启用 TLSv1.2/1.3、HSTS、`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`，并以 `X-Forwarded-Proto: https` 转发到后端。
 
-4. 后端行为：`APP_ENV=prod` 时，非 HTTPS 请求、缺失/不可信代理来源、非允许主机的请求返回 400；登录 Cookie 带 `Secure`（同时保留 `HttpOnly`、`SameSite=Lax`）。`/api/v1/health` 仅允许容器内回环直连，不对外暴露。
+4. 后端行为：`APP_ENV=prod` 时校验 `TRUSTED_HOSTS`（配置了才校验）并启用 Secure Cookie；TLS 终止在 Caddy/外部反代或内置 nginx，后端容器内部允许 HTTP，不再因 `X-Forwarded-Proto` 缺失而在反代后返回 400。登录 Cookie 同时保留 `HttpOnly`、`SameSite=Lax`。`/api/v1/health` 的内部探针仅允许容器内回环直连。
 
 > 演示/联调：设 `APP_ENV=demo` 即可用 HTTP 启动，此时不校验生产密钥、Cookie 不带 `Secure`，与正式配置明确区分；演示环境不得承载真实账号与数据。
 
@@ -383,24 +366,19 @@ PY
 | `labstock_migrator` | `MYSQL_MIGRATE_USER` / `MYSQL_MIGRATE_PASSWORD` | 读写与 DDL（`CREATE/ALTER/DROP/INDEX/...`），仅供 `alembic upgrade head` |
 | `labstock_backup` | `MYSQL_BACKUP_USER` / `MYSQL_BACKUP_PASSWORD` | `SELECT, LOCK TABLES, SHOW VIEW, EVENT, TRIGGER` + 全局 `PROCESS`，仅供 `mysqldump` |
 
-初始化 SQL 位于 `scripts/db-init/01-least-privilege-accounts.sh`，Compose 将其挂载到 MySQL 的 `/docker-entrypoint-initdb.d`，空数据卷首次启动时自动执行；脚本可重复执行，只调整账号与授权，不删除或重建数据库。11.3 的 `scripts/db-backup.sh` 与 `db-rotate-credentials.sh` 分别使用备份账号与三个账号完成备份和轮换。
+账号初始化由 `backend/scripts/provision_db.py` 提供，Compose 通过一次性 `db-init` 服务在每次启动时幂等执行；不依赖 MySQL 首次初始化钩子或宿主 shell 脚本，已有数据卷也能自动补齐。服务只执行 `CREATE USER IF NOT EXISTS`、`ALTER USER` 与 `GRANT`，不删除、不重建数据库，不触碰已有台账。11.3 的 `scripts/db-backup.sh` 与 `db-rotate-credentials.sh` 分别使用备份账号与三个账号完成备份和轮换。
 
-首次部署时在 `.env` 为三个账号分别生成随机密码（十六进制可避免 URL 转义问题）：
+首次部署时由初始化脚本为三个账号生成随机密码：
 
 ```bash
 cd /opt/manage_system
-cp .env.example .env
-chmod 600 .env
-for key in MYSQL_APP_PASSWORD MYSQL_MIGRATE_PASSWORD MYSQL_BACKUP_PASSWORD; do
-  value="$(openssl rand -hex 16)"
-  sed -i "s|^${key}=.*|${key}=${value}|" .env
-done
+python3 scripts/init_env.py
 docker compose up -d
 ```
 
 #### 5.3.2 已有数据的实例启用最小权限
 
-已有数据卷不会重新执行初始化脚本，需要先备份，再补建账号并重启后端。全过程不执行 `down -v`，不删除数据卷：
+已有数据卷不会触发 MySQL 首次初始化钩子；本版本由 `db-init` 服务自动补建账号。若从旧版本手工迁移，建议先备份，再启动 `db-init` 并重建后端。全过程不执行 `down -v`，不删除数据卷：
 
 ```bash
 cd /opt/manage_system
@@ -411,14 +389,14 @@ docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uro
   --single-transaction --routines --triggers --databases manage_system' > ./backups/pre-least-privilege.sql
 
 # 2) 在 .env 写入 MYSQL_APP_*、MYSQL_MIGRATE_*、MYSQL_BACKUP_* 六个变量
-#    可用上面的 openssl 循环生成密码
+#    可用 `python3 scripts/init_env.py` 生成缺失值
 vi .env
 
-# 3) 让 db 容器加载新增环境变量与初始化脚本挂载（数据卷保留）
+# 3) 让 db 容器加载新增环境变量（数据卷保留）
 docker compose up -d db
 
-# 4) 幂等补建账号与授权（只执行 CREATE/ALTER USER 与 GRANT）
-docker compose exec -T db bash /docker-entrypoint-initdb.d/01-least-privilege-accounts.sh
+# 4) 幂等补建账号与授权（Python 服务只执行 CREATE/ALTER USER 与 GRANT）
+docker compose up -d db-init
 
 # 5) 重建后端，切换应用与迁移连接账号
 docker compose up -d backend
@@ -427,10 +405,13 @@ docker compose up -d backend
 核对应用账号权限（应包含 `SELECT, INSERT, UPDATE, DELETE`，且建表应被拒绝）：
 
 ```bash
-docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_APP_PASSWORD" mysql -u"$MYSQL_APP_USER" -N -B \
-  -e "SHOW GRANTS FOR CURRENT_USER()"'
-docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_APP_PASSWORD" mysql -u"$MYSQL_APP_USER" manage_system \
-  -e "CREATE TABLE should_fail(id INT)"'   # 期望 Access denied
+set -a
+. ./.env
+set +a
+docker compose exec -T db env MYSQL_PWD="$MYSQL_APP_PASSWORD" mysql -u"$MYSQL_APP_USER" -N -B \
+  -e "SHOW GRANTS FOR CURRENT_USER()"
+docker compose exec -T db env MYSQL_PWD="$MYSQL_APP_PASSWORD" mysql -u"$MYSQL_APP_USER" manage_system \
+  -e "CREATE TABLE should_fail(id INT)"   # 期望 Access denied
 ```
 
 #### 5.3.3 保留已有数据的凭据轮换
@@ -465,7 +446,7 @@ docker compose config          # 静态校验（不连 daemon，配置错误会�
 docker login ghcr.io -u <GitHub 用户名>   # 私有包需要；公开包可跳过
 docker compose pull            # 拉取 ghcr.io/icefireicer/labstock-api 与 labstock-web
 docker compose up -d           # 后台启动
-docker compose ps              # 三个服务应为 running / healthy
+docker compose ps              # 四个服务：db/backend/web 为 running/healthy，db-init 为 exited(0)
 ```
 
 ### 6.1 本地开发构建（可选备选，服务器不使用）
@@ -551,7 +532,7 @@ docker compose exec backend python -c "import urllib.request; print(urllib.reque
 curl -sI http://127.0.0.1:4900/ | head -1
 # 期望：HTTP/1.1 200 OK
 
-# 正式 HTTPS（叠加 5.1 文件后）：协议、跳转与安全头
+# 正式 HTTPS（Caddy/外部反代，或叠加 5.1 内置 overlay）：跳转与安全头
 curl -sI http://<正式域名>/ | head -1                  # 期望 301 到 https
 curl -fsSI https://<正式域名>/ | grep -i strict-transport-security
 curl -fsS https://<正式域名>/api/v1/health              # 期望 {"status":"ok"}
@@ -564,7 +545,7 @@ docker compose logs backend | grep bootstrap
 >
 > 每个响应都带 `X-Request-Id` 响应头（请求方传入合法编号时沿用，否则服务端生成）。请求日志（`app.request`）、模型回退日志（`app.agent.llm`）与数据库异常日志记录同一编号；页面在权限失败或 5xx 时显示的提示也附带请求编号。班委报障时请其提供页面上的请求编号，用它在日志中定位对应请求。
 
-浏览器访问 `http://<服务器公网IP>:4900/`（或 `http://<IP>:<WEB_PORT>/`）；正式环境访问 `https://<正式域名>/`（按第 5.1 节叠加 HTTPS 文件，80 端口自动跳转）：
+浏览器访问 `http://<服务器公网IP>:4900/`（或 `http://<IP>:<WEB_PORT>/`）；正式环境访问 `https://<正式域名>/`（按第 5.1 节由 Caddy/外部反代提供 HTTPS；使用内置 overlay 时 80 端口自动跳转）：
 
 1. 自动跳转 `/login`
 2. 用 bootstrap 打印的管理员账号登录，进入「库存总览」
@@ -750,7 +731,8 @@ docker compose exec backend alembic current
 | `permission denied /var/run/docker.sock` | 未加入 docker 组：`sudo usermod -aG docker $USER` 后**重新登录** |
 | `docker compose up` 报 `port is already allocated` | 4900 被宿主机 nginx/apache 占用：`sudo ss -lntp \| grep :4900`；或把 `.env` 的 `WEB_PORT` 改为 4901 并放行安全组 |
 | `db` 反复重启 / `Access denied for user 'root'` | 初始化时的密码已固化在数据卷；改过 `.env` 密码需要 `docker compose down -v`（**会删数据**）或进入容器 `ALTER USER` |
-| `db` 首次启动后重启，日志含 `MYSQL_ONETIME_PASSWORD: unbound variable` | 旧版 `scripts/db-init/01-least-privilege-accounts.sh` 被 MySQL entrypoint `source` 时泄漏了 `set -u`。执行 `sed -i 's/^set -euo pipefail$/if [ "${BASH_SOURCE[0]:-}" = "${0:-}" ]; then set -euo pipefail; fi/' scripts/db-init/01-least-privilege-accounts.sh`，再 `docker compose down -v && docker compose up -d`；账号 SQL 已执行成功时也可直接 `docker compose up -d backend web` |
+| `db-init` 退出或报 `Access denied for user 'root'` | 查看 `docker compose logs db-init`；确认 `.env` 的 `MYSQL_ROOT_PASSWORD` 与数据卷初始化时一致。账号服务幂等，可修复后执行 `docker compose up -d db-init`；不要为补账号而执行 `down -v` |
+| `db-init` 报缺少 `MYSQL_APP_PASSWORD` 等 | 运行 `python3 scripts/init_env.py` 生成缺失密钥后执行 `docker compose up -d db-init backend` |
 | `backend` 一直 `unhealthy` | `docker compose logs backend`；常见原因：密码含特殊字符导致 `DATABASE_URL` 非法、db 尚未就绪、迁移失败 |
 | 页面提示带「请求编号」 | 用编号检索后端日志定位同一请求：`docker compose logs backend \| grep '<请求编号>'`；同时覆盖访问日志、数据库异常与模型回退 |
 | 就绪检测返回 503 | 查看响应 `checks`：`database=unavailable` 说明数据库不可用，先恢复 `db`；`migration=outdated/missing` 说明未完成迁移，执行 `docker compose exec backend alembic upgrade head`；`bootstrap=needs_initialization/needs_recovery` 按第 7 节处理 |
@@ -912,11 +894,12 @@ bash scripts/acceptance/run-mysql-concurrency.sh
 - [ ] `.env` 权限 600，未提交到仓库（`git status` 确认无 `.env`）
 - [ ] `docker compose version` 可用（Compose 插件已安装），`docker compose config --quiet` 校验通过且 backend/web 无 `build` 段
 - [ ] `MYSQL_ROOT_PASSWORD` 与 `JWT_SECRET_KEY` 均为随机强值，未使用内置默认值；`APP_ENV=prod` 下占位或缺失时后端明确拒绝启动（见 5.1）
-- [ ] 正式入口已按 5.1 叠加 `docker-compose.https.yml`：HTTPS 登录成功、HTTP 自动跳转、HSTS 与安全头存在、登录 Cookie 带 `Secure`
+- [ ] 正式入口已按 5.1 配置 Caddy/外部反向代理（或内置 HTTPS overlay）：HTTPS 登录成功、HTTP 自动跳转、HSTS 与安全头存在、登录 Cookie 带 `Secure`
+- [ ] `db-init` 服务成功完成，应用、迁移、备份三个账号均按最小权限创建（`docker compose logs db-init` 无错误）
 - [ ] 已按 5.2 完成一次可核对的密钥轮换：旧会话全部 401，重新登录正常，业务数据无损
 - [ ] 已从日志获取管理员初始密码并**立即修改**，新密码妥善保存
 - [ ] 未将 `ADMIN_INIT_PASSWORD` 明文长期保留在 `.env` 或交付材料中
-- [ ] 安全组仅放行 22 / 4900（或自定义端口），不暴露 3306 / 8000
+- [ ] 安全组仅放行 22 / 443 / 4900（或自定义端口），不暴露 3306 / 8000
 - [ ] 已按 11.3.1 配置每日备份与保留期，备份写入独立副本并完成一次隔离库恢复演练（11.3.3）
 - [ ] GHCR 包可见性已确认：公开拉取，或服务器已用带 `read:packages` 的 PAT 登录
 - [ ] GitHub Actions（`ci.yml`）在 `main` 上通过，GHCR 存在可用 `sha-<short>` 或 `v*` 标签

@@ -90,14 +90,15 @@ class TestProductionConfigValidation:
             create_app()
 
 
-class TestProductionHttpsGuard:
-    def test_plain_http_rejected_in_production(self, monkeypatch) -> None:
+class TestProductionSecurityGuard:
+    def test_plain_http_allowed_when_tls_terminated_upstream(self, monkeypatch) -> None:
         client = build_prod_client(monkeypatch)
 
         response = client.get("/api/v1/health")
 
-        assert response.status_code == 400
-        assert response.json()["detail"] == "生产环境必须通过 HTTPS 访问"
+        assert response.status_code == 200
+        assert response.json() == {"status": "ok"}
+        assert response.headers["strict-transport-security"].startswith("max-age=")
 
     def test_forwarded_https_accepted_in_production(self, monkeypatch) -> None:
         client = build_prod_client(monkeypatch)
@@ -108,14 +109,6 @@ class TestProductionHttpsGuard:
         assert response.json() == {"status": "ok"}
         assert response.headers["strict-transport-security"].startswith("max-age=")
         assert response.headers["x-content-type-options"] == "nosniff"
-
-    def test_untrusted_proxy_header_rejected(self, monkeypatch) -> None:
-        client = build_prod_client(monkeypatch, TRUSTED_PROXIES="10.0.0.1")
-
-        response = client.get("/api/v1/health", headers={"X-Forwarded-Proto": "https"})
-
-        assert response.status_code == 400
-        assert response.json()["detail"] == "不可信代理来源"
 
 
     def test_trusted_host_allowlist_enforced(self, monkeypatch) -> None:

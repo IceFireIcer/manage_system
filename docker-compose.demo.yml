@@ -5,11 +5,19 @@ services:
     environment:
       MYSQL_DATABASE: manage_system_demo
       MYSQL_ROOT_PASSWORD: ${DEMO_MYSQL_ROOT_PASSWORD:-demo-root-password}
-      MYSQL_APP_PASSWORD: ${DEMO_MYSQL_APP_PASSWORD:-demo-app-password}
-      MYSQL_MIGRATE_PASSWORD: ${DEMO_MYSQL_MIGRATE_PASSWORD:-demo-migrate-password}
-      MYSQL_BACKUP_PASSWORD: ${DEMO_MYSQL_BACKUP_PASSWORD:-demo-backup-password}
     volumes:
       - demo_mysql_data:/var/lib/mysql
+
+  db-init:
+    environment:
+      MYSQL_DATABASE: manage_system_demo
+      MYSQL_ROOT_PASSWORD: ${DEMO_MYSQL_ROOT_PASSWORD:-demo-root-password}
+      MYSQL_APP_USER: appuser
+      MYSQL_APP_PASSWORD: ${DEMO_MYSQL_APP_PASSWORD:-demo-app-password}
+      MYSQL_MIGRATE_USER: labstock_migrator
+      MYSQL_MIGRATE_PASSWORD: ${DEMO_MYSQL_MIGRATE_PASSWORD:-demo-migrate-password}
+      MYSQL_BACKUP_USER: labstock_backup
+      MYSQL_BACKUP_PASSWORD: ${DEMO_MYSQL_BACKUP_PASSWORD:-demo-backup-password}
 
   backend:
     environment:

@@ -43,33 +43,20 @@ systemctl enable --now docker
 git clone https://github.com/IceFireIcer/manage_system.git
 cd manage_system
 
-# 3. 生成生产密钥（任选一种，均不需要 chmod / 可执行位）
-# 方式 A（推荐，不执行任何仓库脚本）：仅首次创建 .env 并生成全部密钥
-if [ ! -f .env ]; then
-  cp .env.example .env
-  for key in MYSQL_ROOT_PASSWORD MYSQL_APP_PASSWORD MYSQL_MIGRATE_PASSWORD MYSQL_BACKUP_PASSWORD; do
-    sed -i "s|^${key}=.*|${key}=$(openssl rand -hex 16)|" .env
-  done
-  for key in JWT_SECRET_KEY SETTINGS_ENCRYPTION_KEY; do
-    sed -i "s|^${key}=.*|${key}=$(openssl rand -hex 32)|" .env
-  done
-  chmod 600 .env
-fi
+# 3. 一键部署：自动生成 .env 密钥，拉取镜像并启动（服务器只 pull，不构建）
+#    私有包需先 docker login ghcr.io
+python3 scripts/deploy.py
 
-# 方式 B：运行仓库初始化脚本（用 bash 调用即可，脚本无需可执行位）
-bash scripts/init-env.sh
-# 已存在 .env 时只补齐空值/占位值，不会覆盖已配置的密钥；生成后请妥善备份 .env
+# 等价分步执行：
+# python3 scripts/init_env.py
+# docker compose pull
+# docker compose up -d
 
-# 4. 拉取镜像并启动（服务器只 pull，不构建；私有包需先 docker login ghcr.io）
-docker compose pull
-docker compose up -d
-docker compose ps
-
-# 5. 获取管理员初始密码
+# 4. 获取管理员初始密码
 docker compose logs backend | grep bootstrap
 ```
 
-浏览器访问 `http://<服务器IP>:4900/`（或 `http://<服务器IP>:<WEB_PORT>/`），使用上一步打印的管理员账号登录。仅 HTTP 联调时请把 `.env` 中 `APP_ENV` 改为 `demo`（否则 `prod` 会强制 HTTPS 并返回 400）；正式环境保持 `prod` 并按第 5.1 节配置 HTTPS。
+浏览器访问 `http://<服务器IP>:4900/`（或 `http://<服务器IP>:<WEB_PORT>/`），使用上一步打印的管理员账号登录。正式环境请通过 Caddy/外部反向代理提供的 HTTPS 域名访问，后端内部继续走 HTTP；临时裸 HTTP 联调可把 `.env` 中 `APP_ENV` 改为 `demo`。HTTPS 拓扑见第 5.1 节。
 
 - **本地开发调试可构建，服务器部署不要构建**：`docker-compose.build.yml` 仅用于本地开发与调试；服务器正式部署一律 `pull`
 - 仓库地址必须是 `https://github.com/IceFireIcer/manage_system.git`；镜像名必须是 `ghcr.io/icefireicer/labstock-api` / `ghcr.io/icefireicer/labstock-web`。若误用 `IceFirerer` 或其他仓库名，会出现 clone 404 或镜像名不匹配、pull 失败
@@ -128,7 +115,7 @@ docker compose exec backend python scripts/manage_accounts.py recover-admin --ac
 | `WEB_PORT` | 否 | 对外 HTTP 端口，默认 `4900` |
 | `IMAGE_TAG` | 否 | 镜像版本标签，默认 `latest`，升级/回滚时切换 |
 
-**内置默认密钥只用于首次开箱启动，不具备生产安全性。** 按上节方式 A 或用 `bash scripts/init-env.sh` 生成并填写 `MYSQL_*_PASSWORD`、`JWT_SECRET_KEY` 与 `SETTINGS_ENCRYPTION_KEY`；已有非占位值不会被覆盖。数据库数据卷初始化后不要重新生成这些值。使用 `bash scripts/...` 调用脚本不需要 `chmod +x`。
+**内置默认密钥只用于首次开箱启动，不具备生产安全性。** 首次部署运行 `python3 scripts/init_env.py`（或 `python3 scripts/deploy.py`）即可生成 `MYSQL_*_PASSWORD`、`JWT_SECRET_KEY` 与 `SETTINGS_ENCRYPTION_KEY`；已有非占位值不会被覆盖。数据库数据卷初始化后不要重新生成这些值。数据库账号由 `db-init` 服务在每次启动时自动、幂等地创建或修复，不需要手工执行 SQL 或 shell 脚本。
 
 本地开发配置位于 `backend/.env`（由 `backend/.env.example` 复制），与仓库根 `.env` 相互独立。
 
@@ -246,7 +233,7 @@ flowchart LR
 
 - **密钥**：生产必须覆盖 `MYSQL_ROOT_PASSWORD`、三个数据库账号密码与 `JWT_SECRET_KEY`；`.env` 权限设为 600 且不提交；数据库最小权限、换密与登录节流见 [deploy.md 5.3](docs/deploy.md#53-数据库最小权限凭据轮换与登录节流)
 - **管理员密码**：首次启动后立即修改随机初始密码；丢弃该密码后按上文容器内脚本重置
-- **网络**：仅暴露 `WEB_PORT`（默认 4900），不对外开放 3306 / 8000；正式环境按 [deploy.md 5.1](docs/deploy.md#51-启用-https-与安全头正式必做) 叠加 `docker-compose.https.yml` 启用 HTTPS，`APP_ENV=prod` 下缺有效密钥或使用 HTTP 会拒绝启动/访问；密钥轮换见 5.2
+- **网络**：仅暴露 `WEB_PORT`（默认 4900），不对外开放 3306 / 8000；正式环境按 [deploy.md 5.1](docs/deploy.md#51-启用-https-与安全头正式必做) 由 Caddy/外部反向代理终止 HTTPS（或在无外部反代时叠加 `docker-compose.https.yml`），后端容器内部走 HTTP；`APP_ENV=prod` 下缺有效密钥会拒绝启动；密钥轮换见 5.2
 - **备份**：定期 `mysqldump` 或对数据卷做快照，升级前必须先备份
 - **升级/回滚**：升级用 `docker compose pull && docker compose up -d`；回滚切换历史 `IMAGE_TAG`（`sha-<short>` 或版本标签）后 `docker compose pull` 再启动；本地开发调试如需构建可用 `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`（**仅本地开发，服务器部署不要构建**）。数据库迁移通常单向，回滚前确认表结构兼容
 - **日志**：`docker compose logs -f backend` 查看运行与 `[bootstrap]` 记录；定期巡检并清理旧镜像

@@ -6,6 +6,11 @@ services:
       context: ./backend
       dockerfile: Dockerfile
 
+  db-init:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
   web:
     build:
       context: ./frontend

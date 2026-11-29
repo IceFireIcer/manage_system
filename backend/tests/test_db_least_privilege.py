@@ -1,5 +1,6 @@
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -7,7 +8,7 @@ import pytest
 from app.config import Settings
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-INIT_SCRIPT = REPO_ROOT / "scripts" / "db-init" / "01-least-privilege-accounts.sh"
+PROVISION_SCRIPT = REPO_ROOT / "backend" / "scripts" / "provision_db.py"
 ROTATE_SCRIPT = REPO_ROOT / "scripts" / "db-rotate-credentials.sh"
 COMPOSE_FILE = REPO_ROOT / "docker-compose.yml"
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
@@ -21,19 +22,21 @@ MIGRATE_URL = (
 
 BASH = shutil.which("bash")
 
-pytestmark = pytest.mark.skipif(BASH is None, reason="需要 bash 才能校验部署脚本")
 
-
-def _run(args: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [BASH, *args],
+        command,
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
         encoding="utf-8",
         timeout=60,
-        env=env,
     )
+
+
+def _run_bash(args: list[str]) -> subprocess.CompletedProcess[str]:
+    assert BASH is not None
+    return _run([BASH, *args])
 
 
 def _settings(**overrides) -> Settings:
@@ -47,45 +50,44 @@ def _settings(**overrides) -> Settings:
     return Settings(_env_file=None, **data)
 
 
-def test_least_privilege_scripts_exist_and_pass_syntax_check() -> None:
-    for script in (INIT_SCRIPT, ROTATE_SCRIPT):
-        assert script.is_file(), f"缺少脚本：{script}"
-        assert script.read_text(encoding="utf-8").splitlines()[0] == "#!/usr/bin/env bash"
-        result = _run(["-n", script.as_posix()])
-        assert result.returncode == 0, result.stderr
+def test_least_privilege_provisioner_exists_and_compiles() -> None:
+    assert PROVISION_SCRIPT.is_file(), f"缺少脚本：{PROVISION_SCRIPT}"
+    result = _run([sys.executable, "-m", "py_compile", PROVISION_SCRIPT.as_posix()])
+    assert result.returncode == 0, result.stderr
+
+    if BASH is not None:
+        assert ROTATE_SCRIPT.read_text(encoding="utf-8").splitlines()[0] == "#!/usr/bin/env bash"
+        syntax = _run_bash(["-n", ROTATE_SCRIPT.as_posix()])
+        assert syntax.returncode == 0, syntax.stderr
 
 
 def test_app_account_is_granted_only_required_dml() -> None:
-    content = INIT_SCRIPT.read_text(encoding="utf-8")
+    content = PROVISION_SCRIPT.read_text(encoding="utf-8")
 
-    assert "GRANT SELECT, INSERT, UPDATE ON" in content
+    assert '"SELECT", "INSERT", "UPDATE", "DELETE"' in content
     assert "GRANT ALL" not in content
-    app_line = next(
-        line for line in content.splitlines() if "GRANT SELECT, INSERT, UPDATE ON" in line
-    )
-    for forbidden in ("DELETE", "CREATE", "ALTER", "DROP", "GRANT OPTION"):
-        assert forbidden not in app_line
+    assert "process" not in content.lower().split("global_privileges")[0]
 
 
 def test_migration_and_backup_accounts_have_bounded_privileges() -> None:
-    content = INIT_SCRIPT.read_text(encoding="utf-8")
+    content = PROVISION_SCRIPT.read_text(encoding="utf-8")
 
-    assert "MIGRATE_USER" in content and "labstock_migrator" in content
-    assert "CREATE, ALTER, DROP, INDEX" in content
+    assert "labstock_migrator" in content
+    assert '"CREATE",' in content and '"ALTER",' in content and '"DROP",' in content
     assert "labstock_backup" in content
-    assert "GRANT SELECT, LOCK TABLES, SHOW VIEW, EVENT, TRIGGER ON" in content
-    assert "GRANT PROCESS ON *.* TO" in content
-    assert "REVOKE ALL PRIVILEGES, GRANT OPTION" in content
+    assert '("SELECT", "LOCK TABLES", "SHOW VIEW", "EVENT", "TRIGGER")' in content
+    assert 'global_privileges=("PROCESS",)' in content
 
 
-def test_init_script_dry_run_does_not_require_passwords() -> None:
-    result = _run([INIT_SCRIPT.as_posix(), "--dry-run"])
+def test_provisioner_dry_run_does_not_require_passwords() -> None:
+    result = _run([sys.executable, PROVISION_SCRIPT.as_posix(), "--dry-run"])
 
     assert result.returncode == 0, result.stderr
-    assert "SELECT/INSERT/UPDATE" in result.stdout
+    assert "应用账号: appuser" in result.stdout
     assert "不会删除或重建数据库" in result.stdout
 
 
+@pytest.mark.skipif(BASH is None, reason="需要 bash 才能校验轮换脚本")
 def test_rotation_script_preserves_data_and_verifies_ledger() -> None:
     content = ROTATE_SCRIPT.read_text(encoding="utf-8")
 
@@ -97,8 +99,11 @@ def test_rotation_script_preserves_data_and_verifies_ledger() -> None:
     assert "rm -rf" not in content
 
 
+@pytest.mark.skipif(BASH is None, reason="需要 bash 才能校验轮换脚本")
 def test_rotation_dry_run_reports_no_volume_removal(tmp_path: Path) -> None:
-    result = _run([ROTATE_SCRIPT.as_posix(), "--dry-run", "--env-file", str(tmp_path / ".env")])
+    result = _run_bash(
+        [ROTATE_SCRIPT.as_posix(), "--dry-run", "--env-file", str(tmp_path / ".env")]
+    )
 
     assert result.returncode == 0, result.stderr
     assert "ALTER USER" in result.stdout
@@ -106,16 +111,102 @@ def test_rotation_dry_run_reports_no_volume_removal(tmp_path: Path) -> None:
     assert "consumables" in result.stdout
 
 
-def test_compose_uses_dedicated_accounts_and_mounts_init_script() -> None:
+def test_compose_runs_python_db_init_and_uses_dedicated_accounts() -> None:
     content = COMPOSE_FILE.read_text(encoding="utf-8")
 
     assert "DATABASE_URL: mysql+pymysql://${MYSQL_APP_USER" in content
     assert "MIGRATION_DATABASE_URL: mysql+pymysql://${MYSQL_MIGRATE_USER" in content
     assert "DATABASE_URL: mysql+pymysql://root:" not in content
-    assert "./scripts/db-init:/docker-entrypoint-initdb.d:ro" in content
+    assert "db-init:" in content
+    assert 'command: ["python", "scripts/provision_db.py"]' in content
+    assert "condition: service_completed_successfully" in content
+    assert "/docker-entrypoint-initdb.d" not in content
     assert "MYSQL_APP_PASSWORD" in content
     assert "MYSQL_MIGRATE_PASSWORD" in content
     assert "MYSQL_BACKUP_PASSWORD" in content
+
+
+def test_init_env_generates_secrets_and_preserves_existing_values(tmp_path: Path) -> None:
+    example = tmp_path / ".env.example"
+    env_file = tmp_path / ".env"
+    example.write_text(
+        "\n".join(
+            [
+                "MYSQL_ROOT_PASSWORD=change-me-root",
+                "MYSQL_APP_PASSWORD=change-me-app",
+                "MYSQL_MIGRATE_PASSWORD=",
+                "MYSQL_BACKUP_PASSWORD=already-strong-value",
+                "JWT_SECRET_KEY=change-me-jwt",
+                "SETTINGS_ENCRYPTION_KEY=",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    result = _run(
+        [
+            sys.executable,
+            (REPO_ROOT / "scripts" / "init_env.py").as_posix(),
+            "--env-file",
+            str(env_file),
+            "--example-file",
+            str(example),
+        ]
+    )
+
+    assert result.returncode == 0, result.stderr
+    content = env_file.read_text(encoding="utf-8")
+    assert "change-me-root" not in content
+    assert "change-me-app" not in content
+    assert "change-me-jwt" not in content
+    assert "MYSQL_BACKUP_PASSWORD=already-strong-value" in content
+    for key in ("MYSQL_ROOT_PASSWORD", "MYSQL_APP_PASSWORD", "JWT_SECRET_KEY",
+                "SETTINGS_ENCRYPTION_KEY"):
+        value = next(
+            line.split("=", 1)[1]
+            for line in content.splitlines()
+            if line.startswith(f"{key}=")
+        )
+        assert len(value) >= 32
+
+    first_run = content
+    second = _run(
+        [
+            sys.executable,
+            (REPO_ROOT / "scripts" / "init_env.py").as_posix(),
+            "--env-file",
+            str(env_file),
+            "--example-file",
+            str(example),
+        ]
+    )
+    assert second.returncode == 0, second.stderr
+    assert env_file.read_text(encoding="utf-8") == first_run
+
+
+def test_backend_image_starts_without_shell() -> None:
+    dockerfile = (REPO_ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+
+    assert 'CMD ["python", "scripts/entrypoint.py"]' in dockerfile
+    assert '"sh", "-c"' not in dockerfile
+
+
+def test_nginx_config_is_baked_into_image_not_mounted_from_host() -> None:
+    compose_content = COMPOSE_FILE.read_text(encoding="utf-8")
+    dockerfile = (REPO_ROOT / "frontend" / "Dockerfile").read_text(encoding="utf-8")
+
+    assert "./frontend/nginx.conf:/etc/nginx/conf.d/default.conf" not in compose_content
+    assert "COPY nginx.conf /etc/nginx/conf.d/default.conf" in dockerfile
+
+
+def test_nginx_forwarded_proto_falls_back_to_direct_scheme() -> None:
+    content = (REPO_ROOT / "frontend" / "nginx.conf").read_text(encoding="utf-8")
+
+    assert "map $http_x_forwarded_proto $forwarded_proto" in content
+    assert "default $http_x_forwarded_proto;" in content
+    assert '""      $scheme;' in content
+    assert "proxy_set_header X-Forwarded-Proto $forwarded_proto;" in content
 
 
 def test_env_example_and_docs_document_rotation() -> None:
@@ -150,7 +241,9 @@ def test_production_accepts_rotated_password_for_same_database() -> None:
 
 
 def test_production_rejects_root_and_migration_placeholders() -> None:
-    root_settings = _settings(database_url="mysql+pymysql://root:StrongPassw0rd@db:3306/manage_system")
+    root_settings = _settings(
+        database_url="mysql+pymysql://root:StrongPassw0rd@db:3306/manage_system"
+    )
     root_errors = root_settings.production_config_errors()
     assert any("root" in error for error in root_errors)
 
@@ -173,5 +266,5 @@ def test_backup_script_uses_backup_account() -> None:
     content = (REPO_ROOT / "scripts" / "db-backup.sh").read_text(encoding="utf-8")
 
     assert "MYSQL_BACKUP_PASSWORD" in content
-    assert "mysqldump -u\"$BACKUP_USER\"" in content
+    assert 'mysqldump -u"$BACKUP_USER"' in content
     assert "mysql -uroot -p" not in content

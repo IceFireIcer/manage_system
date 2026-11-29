@@ -10,16 +10,9 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ManageSystem2026}
       MYSQL_DATABASE: manage_system
-      MYSQL_APP_USER: ${MYSQL_APP_USER:-appuser}
-      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD:-change-me-app-password}
-      MYSQL_MIGRATE_USER: ${MYSQL_MIGRATE_USER:-labstock_migrator}
-      MYSQL_MIGRATE_PASSWORD: ${MYSQL_MIGRATE_PASSWORD:-change-me-migrate-password}
-      MYSQL_BACKUP_USER: ${MYSQL_BACKUP_USER:-labstock_backup}
-      MYSQL_BACKUP_PASSWORD: ${MYSQL_BACKUP_PASSWORD:-change-me-backup-password}
       TZ: Asia/Shanghai
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./scripts/db-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 10s
@@ -27,12 +20,35 @@ services:
       retries: 10
       start_period: 40s
 
+  db-init:
+    image: ghcr.io/icefireicer/labstock-api:${IMAGE_TAG:-latest}
+    restart: "no"
+    network_mode: "service:db"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: manage_system
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ManageSystem2026}
+      MYSQL_APP_USER: ${MYSQL_APP_USER:-appuser}
+      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD:-change-me-app-password}
+      MYSQL_MIGRATE_USER: ${MYSQL_MIGRATE_USER:-labstock_migrator}
+      MYSQL_MIGRATE_PASSWORD: ${MYSQL_MIGRATE_PASSWORD:-change-me-migrate-password}
+      MYSQL_BACKUP_USER: ${MYSQL_BACKUP_USER:-labstock_backup}
+      MYSQL_BACKUP_PASSWORD: ${MYSQL_BACKUP_PASSWORD:-change-me-backup-password}
+      TZ: Asia/Shanghai
+    command: ["python", "scripts/provision_db.py"]
+
   backend:
     image: ghcr.io/icefireicer/labstock-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     environment:
       APP_ENV: ${APP_ENV:-prod}
       DEBUG: ${DEBUG:-false}
@@ -50,7 +66,7 @@ services:
       AUTH_LOG_MAX_ROWS: ${AUTH_LOG_MAX_ROWS:-20000}
       COOKIE_SECURE: ${COOKIE_SECURE:-}
       TRUSTED_HOSTS: ${TRUSTED_HOSTS:-}
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
       ADMIN_INIT_ACCOUNT: ${ADMIN_INIT_ACCOUNT:-}
       ADMIN_INIT_PASSWORD: ${ADMIN_INIT_PASSWORD:-}
       ADMIN_INIT_NAME: ${ADMIN_INIT_NAME:-}
@@ -83,8 +99,6 @@ services:
         condition: service_healthy
     ports:
       - "${WEB_PORT:-4900}:80"
-    volumes:
-      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
 
 volumes:
   mysql_data:
