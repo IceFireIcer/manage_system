@@ -5,123 +5,19 @@ import api from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LogDetailDrawer from '../components/LogDetailDrawer.vue'
+import {
+  ACTIONS,
+  ACTION_MAP,
+  RESULT_OPTIONS as RESULTS,
+  ROLE_NAMES,
+  STATUS_NAMES,
+  SYSTEM_ONLY_ACTIONS,
+  TARGET_NAMES,
+} from '../constants/audit'
 import { validateDateRange } from '../utils/businessDate'
 import { useUserStore } from '../stores/user'
 
-const ROLE_NAMES = {
-  super_admin: '超级管理员',
-  teacher: '教师',
-  class_committee: '班委',
-  admin: '班委',
-  student: '学生',
-  operator: '校方授权人',
-}
-const STATUS_NAMES = { enabled: '启用', disabled: '停用' }
-const TARGET_NAMES = {
-  user: '用户',
-  consumable: '耗材',
-  requisition: '领用流水',
-  requisition_order: '领用单',
-  requisition_correction: '纠错申请',
-  operation_log: '操作日志',
-  class: '班级',
-  class_term: '学期',
-  role: '角色',
-  llm_provider: 'LLM 供应商',
-  llm_prompt: 'LLM 提示词',
-  llm_binding: 'LLM 功能绑定',
-  assistant_tool: '助手工具',
-  system: '系统',
-}
-const RESULTS = [
-  { value: 'success', label: '成功', tagClass: 'status-tag--success' },
-  { value: 'failure', label: '失败', tagClass: 'status-tag--danger' },
-  { value: 'rejected', label: '已拒绝', tagClass: 'status-tag--danger' },
-]
 const RESULT_MAP = Object.fromEntries(RESULTS.map((item) => [item.value, item]))
-
-const ACTIONS = [
-  { value: 'login', label: '登录' },
-  { value: 'logout', label: '退出登录' },
-  { value: 'logout_all', label: '撤销全部会话' },
-  { value: 'password_change', label: '修改密码' },
-  { value: 'user_password_reset', label: '重置密码' },
-  { value: 'role_switch', label: '角色切换' },
-  { value: 'switch_class', label: '班级切换' },
-  { value: 'setup_complete', label: '完成系统初始化' },
-  { value: 'admin_bootstrap', label: '初始化管理员' },
-  { value: 'admin_bootstrap_rejected', label: '初始化管理员被拒' },
-  { value: 'teacher_provision', label: '开通教师' },
-  { value: 'teacher_provision_rejected', label: '开通教师被拒' },
-  { value: 'admin_handover', label: '班委交接' },
-  { value: 'admin_handover_rejected', label: '班委交接被拒' },
-  { value: 'admin_handover_create', label: '开通班委' },
-  { value: 'admin_recover', label: '管理员恢复' },
-  { value: 'admin_recover_rejected', label: '管理员恢复被拒' },
-  { value: 'account_create', label: '创建账号' },
-  { value: 'account_update', label: '更新账号' },
-  { value: 'account_status', label: '账号状态' },
-  { value: 'account_password_reset', label: '重置账号密码' },
-  { value: 'account_role_update', label: '账号角色变更' },
-  { value: 'account_class_update', label: '账号班级变更' },
-  { value: 'permission_override_update', label: '权限覆盖' },
-  { value: 'permission_role_update', label: '角色权限变更' },
-  { value: 'class_create', label: '创建班级' },
-  { value: 'class_update', label: '更新班级' },
-  { value: 'class_delete', label: '删除班级' },
-  { value: 'class_term_create', label: '创建学期' },
-  { value: 'class_term_update', label: '更新学期' },
-  { value: 'class_term_delete', label: '删除学期' },
-  { value: 'class_teacher_assign', label: '分配教师班级' },
-  { value: 'class_teacher_remove', label: '移除教师班级' },
-  { value: 'llm_provider_create', label: '创建 LLM 供应商' },
-  { value: 'llm_provider_update', label: '更新 LLM 供应商' },
-  { value: 'llm_provider_delete', label: '删除 LLM 供应商' },
-  { value: 'llm_provider_test', label: '测试 LLM 供应商' },
-  { value: 'llm_prompt_create', label: '创建 LLM 提示词' },
-  { value: 'llm_prompt_update', label: '更新 LLM 提示词' },
-  { value: 'llm_prompt_activate', label: '启用 LLM 提示词' },
-  { value: 'llm_binding_update', label: '更新 LLM 绑定' },
-  { value: 'assistant_tool_call', label: '助手工具调用' },
-  { value: 'profile_update', label: '更新个人资料' },
-  { value: 'profile_admin_update', label: '维护成员资料' },
-  { value: 'profile_avatar_update', label: '更新头像' },
-  { value: 'audit_export', label: '导出审计' },
-  { value: 'log_export', label: '导出操作日志' },
-  { value: 'requisition_export', label: '导出领用流水' },
-  { value: 'user_create', label: '新增用户' },
-  { value: 'user_update', label: '更正用户' },
-  { value: 'consumable_import', label: '导入耗材台账' },
-  { value: 'consumable_conflict', label: '耗材导入冲突' },
-  { value: 'inventory_adjustment', label: '库存调整' },
-  { value: 'requisition_create', label: '领用登记' },
-  { value: 'requisition_reverse', label: '撤销领用' },
-  { value: 'requisition_reentry', label: '关联重登' },
-  { value: 'requisition_backfill_controlled', label: '受控补录' },
-  { value: 'requisition_correction_submit', label: '纠错申请' },
-  { value: 'requisition_correction_accept', label: '纠错受理' },
-  { value: 'requisition_correction_handle', label: '纠错处理' },
-  { value: 'requisition_return', label: '退库登记' },
-  { value: 'requisition_scrap', label: '报损登记' },
-  { value: 'restock', label: '补货入库' },
-  { value: 'restock_correction', label: '入库纠错' },
-  { value: 'suggestion_feedback', label: '补货建议反馈' },
-  { value: 'system_setting_update', label: '更新系统参数' },
-]
-const ACTION_MAP = Object.fromEntries(ACTIONS.map((item) => [item.value, item]))
-const SYSTEM_ONLY_ACTIONS = new Set([
-  'setup_complete',
-  'admin_bootstrap',
-  'admin_bootstrap_rejected',
-  'teacher_provision',
-  'teacher_provision_rejected',
-  'admin_handover',
-  'admin_handover_rejected',
-  'admin_handover_create',
-  'admin_recover',
-  'admin_recover_rejected',
-  'permission_role_update',
-])
 
 const userStore = useUserStore()
 const isSuper = computed(

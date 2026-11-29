@@ -7,25 +7,17 @@ import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import InventoryAuditDrawer from '../components/InventoryAuditDrawer.vue'
 import LogDetailDrawer from '../components/LogDetailDrawer.vue'
+import {
+  ACTIONS,
+  ACTION_MAP,
+  RESULT_OPTIONS as RESULTS,
+  ROLE_NAMES,
+  SENSITIVE_ACTIONS,
+  STATUS_NAMES,
+  TARGET_NAMES,
+} from '../constants/audit'
 import { validateDateRange } from '../utils/businessDate'
 import { useUserStore } from '../stores/user'
-
-const ROLE_NAMES = { teacher: '教师', admin: '班委', student: '学生', operator: '校方授权人' }
-const STATUS_NAMES = { enabled: '启用', disabled: '停用' }
-const TARGET_NAMES = {
-  user: '用户',
-  consumable: '耗材',
-  requisition: '领用流水',
-  requisition_order: '领用单',
-  requisition_correction: '纠错申请',
-  operation_log: '操作日志',
-}
-
-const RESULTS = [
-  { value: 'success', label: '成功', tagClass: 'status-tag--success' },
-  { value: 'failure', label: '失败', tagClass: 'status-tag--danger' },
-  { value: 'rejected', label: '已拒绝', tagClass: 'status-tag--danger' },
-]
 
 const RESULT_MAP = Object.fromEntries(RESULTS.map((item) => [item.value, item]))
 
@@ -33,77 +25,6 @@ const TARGET_TYPE_OPTIONS = Object.entries(TARGET_NAMES).map(([value, label]) =>
   value,
   label,
 }))
-
-const ACTIONS = [
-  { value: 'login', label: '登录', tagClass: 'status-tag--neutral' },
-  { value: 'logout', label: '退出登录', tagClass: 'status-tag--neutral' },
-  { value: 'logout_all', label: '撤销全部会话', tagClass: 'status-tag--danger' },
-  { value: 'password_change', label: '修改密码', tagClass: 'status-tag--neutral' },
-  { value: 'user_password_reset', label: '重置密码', tagClass: 'status-tag--warning' },
-  { value: 'log_export', label: '导出操作日志', tagClass: 'status-tag--warning' },
-  { value: 'requisition_export', label: '导出领用流水', tagClass: 'status-tag--warning' },
-  { value: 'requisition_create', label: '领用登记', tagClass: 'status-tag--info' },
-  { value: 'requisition_reverse', label: '撤销领用', tagClass: 'status-tag--reversal' },
-  { value: 'requisition_reentry', label: '关联重登', tagClass: 'status-tag--info' },
-  {
-    value: 'requisition_correction_submit',
-    label: '纠错申请',
-    tagClass: 'status-tag--warning',
-  },
-  {
-    value: 'requisition_correction_accept',
-    label: '纠错受理',
-    tagClass: 'status-tag--success',
-  },
-  {
-    value: 'requisition_correction_handle',
-    label: '纠错处理',
-    tagClass: 'status-tag--neutral',
-  },
-  { value: 'restock', label: '补货入库', tagClass: 'status-tag--success' },
-  { value: 'restock_correction', label: '入库纠错', tagClass: 'status-tag--warning' },
-  { value: 'consumable_create', label: '耗材建档', tagClass: 'status-tag--info' },
-  { value: 'consumable_update', label: '耗材修改', tagClass: 'status-tag--info' },
-  { value: 'consumable_disable', label: '耗材停用', tagClass: 'status-tag--danger' },
-  { value: 'consumable_enable', label: '耗材启用', tagClass: 'status-tag--success' },
-  { value: 'user_create', label: '新增用户', tagClass: 'status-tag--info' },
-  { value: 'user_enable', label: '启用用户', tagClass: 'status-tag--success' },
-  { value: 'user_disable', label: '停用用户', tagClass: 'status-tag--danger' },
-  { value: 'admin_bootstrap', label: '初始化管理员', tagClass: 'status-tag--info' },
-  { value: 'teacher_provision', label: '开通教师', tagClass: 'status-tag--info' },
-  { value: 'admin_handover', label: '班委交接', tagClass: 'status-tag--info' },
-  { value: 'admin_handover_create', label: '开通班委', tagClass: 'status-tag--info' },
-  { value: 'admin_recover', label: '管理员恢复', tagClass: 'status-tag--success' },
-  { value: 'admin_bootstrap_rejected', label: '初始化被拒', tagClass: 'status-tag--danger' },
-  {
-    value: 'teacher_provision_rejected',
-    label: '开通教师被拒',
-    tagClass: 'status-tag--danger',
-  },
-  { value: 'admin_handover_rejected', label: '班委交接被拒', tagClass: 'status-tag--danger' },
-  { value: 'admin_recover_rejected', label: '管理员恢复被拒', tagClass: 'status-tag--danger' },
-]
-
-const ACTION_MAP = Object.fromEntries(ACTIONS.map((item) => [item.value, item]))
-
-const SENSITIVE_ACTIONS = new Set([
-  'login',
-  'logout',
-  'logout_all',
-  'password_change',
-  'user_password_reset',
-  'log_export',
-  'requisition_export',
-  'admin_bootstrap',
-  'admin_bootstrap_rejected',
-  'teacher_provision',
-  'teacher_provision_rejected',
-  'admin_handover',
-  'admin_handover_rejected',
-  'admin_handover_create',
-  'admin_recover',
-  'admin_recover_rejected',
-])
 
 const SUMMARY_FIELDS = {
   name: '名称',

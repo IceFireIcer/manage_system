@@ -15,7 +15,14 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'view-requisition', 'view-consumable'])
 
-const ROLE_NAMES = { teacher: '教师', admin: '班委', student: '学生', operator: '校方授权人' }
+const ROLE_NAMES = {
+  super_admin: '超级管理员',
+  teacher: '教师',
+  class_committee: '班委',
+  admin: '班委',
+  student: '学生',
+  operator: '校方授权人',
+}
 const STATUS_NAMES = { enabled: '启用', disabled: '停用' }
 const RESULT_NAMES = { success: '成功', failure: '失败', rejected: '已拒绝' }
 const TARGET_NAMES = {
@@ -32,6 +39,7 @@ const TARGET_NAMES = {
   llm_prompt: 'LLM 提示词',
   llm_binding: 'LLM 功能绑定',
   assistant_tool: '助手工具',
+  semester_close: '学期结业',
   system: '系统',
 }
 
@@ -45,6 +53,8 @@ const STATUS_ACTIONS = new Set([
 const ACTION_NAMES = {
   login: '登录',
   logout: '退出登录',
+  logout_all: '撤销全部会话',
+  password_change: '修改密码',
   requisition_create: '领用登记',
   requisition_reverse: '撤销领用',
   requisition_reentry: '关联重登',
@@ -103,6 +113,7 @@ const ACTION_NAMES = {
   audit_export: '导出审计',
   log_export: '导出操作日志',
   requisition_export: '导出领用流水',
+  semester_close_export: '导出学期结业',
   consumable_import: '导入耗材台账',
   consumable_conflict: '耗材导入冲突',
   inventory_adjustment: '库存调整',

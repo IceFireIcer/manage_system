@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 
 const route = useRoute()
 const title = computed(() => route.meta?.title ?? '设置')
@@ -15,13 +16,13 @@ const title = computed(() => route.meta?.title ?? '设置')
       :breadcrumb="['设置', title]"
     />
     <div class="placeholder__panel panel">
-      <el-empty description="功能建设中" />
+      <EmptyState title="功能建设中" />
     </div>
   </div>
 </template>
 
 <style scoped>
 .placeholder__panel {
-  padding: 32px;
+  padding: 20px;
 }
 </style>

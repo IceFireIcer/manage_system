@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api'
 import { useUserStore } from '../stores/user'
 import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 
 const userStore = useUserStore()
 
@@ -284,7 +285,7 @@ onMounted(async () => {
             </div>
           </template>
           <el-skeleton v-if="loading" :rows="4" animated />
-          <el-empty v-else-if="!classes.length" description="暂无班级" />
+          <EmptyState v-else-if="!classes.length" title="暂无班级" />
           <ul v-else class="classes-page__list">
             <li
               v-for="item in classes"
@@ -395,7 +396,7 @@ onMounted(async () => {
           </div>
         </el-card>
         <el-card v-else shadow="never" class="classes-page__panel">
-          <el-empty description="请选择或创建一个班级" />
+          <EmptyState title="请选择或创建一个班级" />
         </el-card>
       </el-col>
     </el-row>
