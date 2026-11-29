@@ -5,16 +5,22 @@ from __future__ import annotations
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.agent import service as agent_service
 from app.config import get_settings
-from app.database import get_db
+from app.database import Base, get_db
 from app.deps import require_permission, require_super_admin
+from app.login_throttle import login_throttle
 from app.models import User
 from app.operation_log import record_operation
-from app.setup_service import get_setting, set_setting
+from app.permissions import ensure_catalog_seeded
+from app.roles import ensure_grants
+from app.security import hash_password
+from app.setup_service import get_setting, record_initial_setup, set_setting
 
 router = APIRouter(prefix="/api/v1/settings", tags=["settings"])
 
@@ -29,6 +35,38 @@ class SystemSettingsOut(BaseModel):
 
 class SystemSettingsIn(BaseModel):
     assistant_retention_days: int = Field(ge=RETENTION_MIN, le=RETENTION_MAX)
+
+
+class SystemResetIn(BaseModel):
+    admin_account: str = Field(min_length=1, max_length=64)
+    admin_name: str = Field(min_length=1, max_length=64)
+    admin_password: str = Field(min_length=8, max_length=64)
+    confirm_text: str
+
+
+class SystemResetOut(BaseModel):
+    reset: bool
+    admin_account: str
+    admin_name: str
+    setup_required: bool
+
+
+RESET_CONFIRM_TEXT = "重置系统"
+RESET_PRESERVED_TABLES = {"alembic_version"}
+
+
+def _clear_all_tables(db: Session) -> None:
+    dialect = db.get_bind().dialect.name
+    if dialect == "mysql":
+        db.execute(text("SET FOREIGN_KEY_CHECKS=0"))
+    try:
+        for table in reversed(Base.metadata.sorted_tables):
+            if table.name in RESET_PRESERVED_TABLES:
+                continue
+            db.execute(table.delete())
+    finally:
+        if dialect == "mysql":
+            db.execute(text("SET FOREIGN_KEY_CHECKS=1"))
 
 
 def _current_retention(db: Session) -> int:
@@ -79,3 +117,51 @@ def update_system_settings(
     )
     db.commit()
     return SystemSettingsOut(assistant_retention_days=days)
+
+@router.post("/system/reset")
+def reset_system(
+    payload: SystemResetIn,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_super_admin)],
+) -> SystemResetOut:
+    if payload.confirm_text.strip() != RESET_CONFIRM_TEXT:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"请输入「{RESET_CONFIRM_TEXT}」确认重置",
+        )
+    account = payload.admin_account.strip()
+    name = payload.admin_name.strip()
+    if not account or not name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="请填写新的管理员账号和姓名",
+        )
+
+    previous_session_version = current_user.session_version
+    password_hash = hash_password(payload.admin_password)
+
+    _clear_all_tables(db)
+    ensure_catalog_seeded(db)
+
+    admin = User(
+        account=account,
+        password_hash=password_hash,
+        name=name,
+        role="super_admin",
+        class_id=1,
+        status="enabled",
+        must_change_password=True,
+        session_version=previous_session_version + 1,
+    )
+    db.add(admin)
+    db.flush()
+    ensure_grants(db, admin, roles=("super_admin",))
+    record_initial_setup(db, admin_account=admin.account)
+    login_throttle.reset()
+    agent_service.clear_cache()
+    return SystemResetOut(
+        reset=True,
+        admin_account=admin.account,
+        admin_name=admin.name,
+        setup_required=True,
+    )

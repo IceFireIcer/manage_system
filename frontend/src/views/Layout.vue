@@ -118,6 +118,7 @@ const navGroups = computed(() => {
     const nav = record.meta?.nav
     if (!nav) continue
     if (nav.group === 'dashboard') continue
+    if (record.meta.superOnly && role !== 'super_admin') continue
     const requiredPermission = record.meta.permission
     if (requiredPermission && !permissions.includes(requiredPermission)) continue
     const groupMeta = GROUP_META[nav.group]
@@ -616,7 +617,7 @@ onBeforeUnmount(() => {
         v-model="drawerOpen"
         direction="ltr"
         :with-header="false"
-        size="248px"
+        size="272px"
         class="layout__drawer"
         @closed="handleDrawerClosed"
       >
@@ -1057,24 +1058,25 @@ onBeforeUnmount(() => {
 .layout__menu {
   border-right: none;
   background: var(--nav);
-  padding: 10px 0 16px;
+  padding: 12px 0 18px;
 }
 
 .layout__menu :deep(.el-menu-item),
 .layout__menu :deep(.el-sub-menu__title) {
   position: relative;
-  height: 38px;
-  line-height: 38px;
-  margin: 2px 8px;
-  border-radius: 6px;
+  height: 44px;
+  line-height: 44px;
+  margin: 3px 10px;
+  border-radius: 8px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 
 .layout__menu :deep(.el-sub-menu__title) {
-  margin-bottom: 4px;
+  margin-bottom: 5px;
   color: var(--text);
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -1106,13 +1108,13 @@ onBeforeUnmount(() => {
 }
 
 .layout__menu :deep(.el-sub-menu__title .el-icon) {
-  margin-right: 9px;
-  font-size: 17px;
+  margin-right: 10px;
+  font-size: 18px;
 }
 
 .layout__menu :deep(.el-menu-item .el-icon) {
-  margin-right: 9px;
-  font-size: 17px;
+  margin-right: 10px;
+  font-size: 18px;
 }
 
 .layout__menu :deep(.el-menu--inline) {
@@ -1120,8 +1122,8 @@ onBeforeUnmount(() => {
 }
 
 .layout__menu :deep(.el-menu--inline .el-menu-item) {
-  padding-left: 40px;
-  font-size: 13px;
+  padding-left: 46px;
+  font-size: 14px;
 }
 
 .layout__aside--collapsed .layout__menu :deep(.el-sub-menu__title) {

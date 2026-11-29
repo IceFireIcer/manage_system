@@ -233,6 +233,17 @@ const routes = [
         },
       },
       {
+        path: 'settings/reset',
+        name: 'settings-reset',
+        component: () => import('../views/SystemReset.vue'),
+        meta: {
+          title: '重置系统',
+          permission: 'settings.manage',
+          superOnly: true,
+          nav: { group: 'settings', icon: 'Warning', order: 8 },
+        },
+      },
+      {
         path: '403',
         name: 'forbidden',
         component: () => import('../views/Forbidden.vue'),
@@ -298,6 +309,11 @@ await userStore.ensureSetupStatus()
   }
 
   const permissions = userStore.permissions ?? []
+  const effectiveRole = userStore.activeRole ?? userStore.user?.role
+
+  if (to.meta.superOnly && effectiveRole !== 'super_admin') {
+    return { path: '/403', query: { from: to.fullPath } }
+  }
 
   if (to.meta.permission && !permissions.includes(to.meta.permission)) {
     return { path: '/403', query: { from: to.fullPath } }

@@ -12,6 +12,10 @@ defineProps({
     type: Array,
     default: () => [],
   },
+  image: {
+    type: String,
+    default: '',
+  },
 })
 </script>
 
@@ -26,6 +30,9 @@ defineProps({
       <h1 class="page-header__title">{{ title }}</h1>
       <p v-if="description" class="page-header__desc">{{ description }}</p>
       <slot name="description" />
+    </div>
+    <div v-if="image" class="page-header__visual" aria-hidden="true">
+      <img :src="image" alt="" />
     </div>
     <div v-if="$slots.actions" class="page-header__actions">
       <slot name="actions" />
