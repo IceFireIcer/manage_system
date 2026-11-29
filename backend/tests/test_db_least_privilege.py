@@ -216,9 +216,10 @@ def test_env_example_and_docs_document_rotation() -> None:
     for key in ("MYSQL_APP_PASSWORD", "MYSQL_MIGRATE_PASSWORD", "MYSQL_BACKUP_PASSWORD"):
         assert f"{key}=" in env_content
         assert key in doc_content
-    assert "### 5.3 数据库最小权限、凭据轮换与登录节流" in doc_content
-    assert "保留已有数据" in doc_content
-    assert "不执行 `down -v`" in doc_content
+    assert "最小权限账号" in doc_content
+    assert "scripts/db-rotate-credentials.sh" in doc_content
+    assert "保留数据卷" in doc_content
+    assert "down -v" in doc_content
 
 
 def test_production_accepts_rotated_password_for_same_database() -> None:
