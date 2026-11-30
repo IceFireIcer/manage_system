@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -73,17 +74,19 @@ def test_loopback_detection() -> None:
 
 
 def test_backup_failure_signal_triggers_alert(tmp_path: Path) -> None:
+    now = datetime.now(UTC)
+    failure_at = now - timedelta(hours=1)
     (tmp_path / "backup-failed.log").write_text(
-        "[db-backup] 失败时间 2026-11-28T08:00:00+08:00：mysqldump 执行失败\n",
+        f"[db-backup] 失败时间 {failure_at.isoformat()}：mysqldump 执行失败\n",
         encoding="utf-8",
     )
     settings = _settings(ops_backup_dir=str(tmp_path))
 
-    observation = backup_observation(settings)
+    observation = backup_observation(settings, now=now)
 
     assert observation["state"] == "failed"
     assert observation["alert"] is True
-    assert observation["last_failure_at"] == "2026-11-28T08:00:00+08:00"
+    assert observation["last_failure_at"] == failure_at.isoformat()
 
 
 def test_stale_backup_triggers_alert(tmp_path: Path) -> None:
@@ -149,8 +152,9 @@ def test_error_window_expires_old_errors() -> None:
 
 
 def test_collect_observability_surfaces_backup_failure(tmp_path: Path, monkeypatch) -> None:
+    failure_at = datetime.now(UTC) - timedelta(hours=1)
     (tmp_path / "backup-failed.log").write_text(
-        "[db-backup] 失败时间 2026-11-28T08:00:00+08:00：mysqldump 执行失败\n",
+        f"[db-backup] 失败时间 {failure_at.isoformat()}：mysqldump 执行失败\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("OPS_BACKUP_DIR", str(tmp_path))

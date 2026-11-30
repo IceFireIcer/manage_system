@@ -19,7 +19,7 @@ from app.agent import service
 from app.auth_logs import trim_audit_logs
 from app.database import get_db
 from app.db import concurrency
-from app.deps import CurrentUser, effective_role, require_permission
+from app.deps import effective_role, require_permission
 from app.models import (
     Consumable,
     Course,
@@ -410,7 +410,7 @@ def _serialize_row(
         posted_at=requisition.posted_at,
         consumable_name=requisition.name_snapshot or consumable.name,
         consumable_spec=requisition.spec_snapshot or consumable.spec,
-        unit=requisition.unit_snapshot or consumable.unit,
+        unit=requisition.unit_snapshot,
         quantity=requisition.quantity,
         user_id=requisition.user_id,
         user_name=user.name,
@@ -1825,7 +1825,7 @@ def _record_out(
             record.name_snapshot
             or (consumable.name if consumable else f"耗材#{record.consumable_id}")
         ),
-        unit=record.unit_snapshot or (consumable.unit if consumable else ""),
+        unit=record.unit_snapshot,
         user_id=record.user_id,
         user_name=user.name if user else f"用户#{record.user_id}",
         quantity=record.quantity,
