@@ -269,3 +269,35 @@ def test_backup_script_uses_backup_account() -> None:
     assert "MYSQL_BACKUP_PASSWORD" in content
     assert 'mysqldump -u"$BACKUP_USER"' in content
     assert "mysql -uroot -p" not in content
+
+def test_compose_has_no_builtin_database_secrets() -> None:
+    content = COMPOSE_FILE.read_text(encoding="utf-8")
+
+    for marker in (
+        "ManageSystem2026",
+        "change-me-app-password",
+        "change-me-migrate-password",
+        "change-me-backup-password",
+    ):
+        assert marker not in content
+
+
+def test_env_example_leaves_secrets_for_init_env() -> None:
+    lines = ENV_EXAMPLE.read_text(encoding="utf-8").splitlines()
+
+    for key in (
+        "MYSQL_ROOT_PASSWORD",
+        "MYSQL_APP_PASSWORD",
+        "MYSQL_MIGRATE_PASSWORD",
+        "MYSQL_BACKUP_PASSWORD",
+        "JWT_SECRET_KEY",
+    ):
+        assert [line for line in lines if line.startswith(f"{key}=")] == [f"{key}="]
+
+
+def test_init_env_refuses_to_regenerate_on_existing_volume() -> None:
+    content = (REPO_ROOT / "scripts" / "init_env.py").read_text(encoding="utf-8")
+
+    assert "database_volume_exists" in content
+    assert "labstock_mysql_data" in content
+    assert "docker compose down -v" in content

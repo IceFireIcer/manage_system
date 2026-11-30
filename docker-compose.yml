@@ -8,7 +8,7 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ManageSystem2026}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-}
       MYSQL_DATABASE: manage_system
       TZ: Asia/Shanghai
     volumes:
@@ -31,13 +31,13 @@ services:
       MYSQL_HOST: 127.0.0.1
       MYSQL_PORT: "3306"
       MYSQL_DATABASE: manage_system
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ManageSystem2026}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-}
       MYSQL_APP_USER: ${MYSQL_APP_USER:-appuser}
-      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD:-change-me-app-password}
+      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD:-}
       MYSQL_MIGRATE_USER: ${MYSQL_MIGRATE_USER:-labstock_migrator}
-      MYSQL_MIGRATE_PASSWORD: ${MYSQL_MIGRATE_PASSWORD:-change-me-migrate-password}
+      MYSQL_MIGRATE_PASSWORD: ${MYSQL_MIGRATE_PASSWORD:-}
       MYSQL_BACKUP_USER: ${MYSQL_BACKUP_USER:-labstock_backup}
-      MYSQL_BACKUP_PASSWORD: ${MYSQL_BACKUP_PASSWORD:-change-me-backup-password}
+      MYSQL_BACKUP_PASSWORD: ${MYSQL_BACKUP_PASSWORD:-}
       TZ: Asia/Shanghai
     command: ["python", "scripts/provision_db.py"]
 
@@ -52,8 +52,8 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-prod}
       DEBUG: ${DEBUG:-false}
-      DATABASE_URL: mysql+pymysql://${MYSQL_APP_USER:-appuser}:${MYSQL_APP_PASSWORD:-change-me-app-password}@db:3306/manage_system?charset=utf8mb4
-      MIGRATION_DATABASE_URL: mysql+pymysql://${MYSQL_MIGRATE_USER:-labstock_migrator}:${MYSQL_MIGRATE_PASSWORD:-change-me-migrate-password}@db:3306/manage_system?charset=utf8mb4
+      DATABASE_URL: mysql+pymysql://${MYSQL_APP_USER:-appuser}:${MYSQL_APP_PASSWORD:-}@db:3306/manage_system?charset=utf8mb4
+      MIGRATION_DATABASE_URL: mysql+pymysql://${MYSQL_MIGRATE_USER:-labstock_migrator}:${MYSQL_MIGRATE_PASSWORD:-}@db:3306/manage_system?charset=utf8mb4
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
       JWT_ALGORITHM: HS256
       JWT_EXPIRE_MINUTES: "480"

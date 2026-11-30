@@ -3,12 +3,14 @@ from __future__ import annotations
 import argparse
 import os
 import secrets
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_ENV_FILE = ROOT_DIR / ".env"
 DEFAULT_EXAMPLE_FILE = ROOT_DIR / ".env.example"
+DEFAULT_DB_VOLUME = "labstock_mysql_data"
 SECRET_BYTES = {
     "MYSQL_ROOT_PASSWORD": 16,
     "MYSQL_APP_PASSWORD": 16,
@@ -17,6 +19,12 @@ SECRET_BYTES = {
     "JWT_SECRET_KEY": 32,
     "SETTINGS_ENCRYPTION_KEY": 32,
 }
+DATABASE_SECRET_KEYS = (
+    "MYSQL_ROOT_PASSWORD",
+    "MYSQL_APP_PASSWORD",
+    "MYSQL_MIGRATE_PASSWORD",
+    "MYSQL_BACKUP_PASSWORD",
+)
 PLACEHOLDER_MARKERS = ("change-me", "changeme", "user:password")
 
 
@@ -51,6 +59,19 @@ def set_value(lines: list[str], key: str, value: str) -> None:
     lines.append(f"{key}={value}")
 
 
+def database_volume_exists() -> bool:
+    try:
+        result = subprocess.run(
+            ["docker", "volume", "inspect", DEFAULT_DB_VOLUME],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="生成生产部署 .env 与随机密钥")
     parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE)
@@ -65,6 +86,19 @@ def main(argv: list[str] | None = None) -> int:
         info(f"已从模板创建 {env_file}")
 
     lines = env_file.read_text(encoding="utf-8-sig").splitlines()
+    needs_database_secret = any(
+        is_placeholder(read_value(lines, key)) for key in DATABASE_SECRET_KEYS
+    )
+    if (
+        needs_database_secret
+        and args.env_file.resolve() == DEFAULT_ENV_FILE.resolve()
+        and database_volume_exists()
+    ):
+        fail(
+            "检测到已有数据库数据卷 labstock_mysql_data，但 .env 中数据库密码为空或仍为占位值。"
+            "为避免生成的新密码与已有数据库冲突，已停止。若确认是空库，请先执行 "
+            "docker compose down -v；若已有数据，请手动填写原数据库密码后重试。"
+        )
     for key, byte_count in SECRET_BYTES.items():
         current = read_value(lines, key)
         if not is_placeholder(current):
