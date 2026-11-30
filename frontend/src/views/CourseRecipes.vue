@@ -3,10 +3,13 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api'
+import { useUserStore } from '../stores/user'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 
 const route = useRoute()
+const userStore = useUserStore()
+const canManage = computed(() => userStore.hasPermission('course.manage'))
 
 const PAGE_SIZE = 9
 const SESSION_PAGE_SIZE = 10
@@ -476,8 +479,10 @@ function openSessions(course) {
 
 function openCreateSession() {
   editingSession.value = null
+  const nextSeq =
+    Math.max(0, ...sessions.value.map((item) => Number(item.seq) || 0)) + 1
   Object.assign(sessionForm, {
-    seq: sessionTotal.value + 1,
+    seq: nextSeq,
     session_date: todayValue(),
     headcount: 30,
     class_label: activeCourse.value?.class_label ?? '',
@@ -682,7 +687,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
   <div class="courses">
     <PageHeader title="课程配方" :breadcrumb="['教学计划', '课程配方']">
       <template #actions>
-        <el-button type="primary" @click="openCreateCourse">新增课程</el-button>
+        <el-button v-if="canManage" type="primary" @click="openCreateCourse">新增课程</el-button>
       </template>
     </PageHeader>
 
@@ -734,7 +739,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
           <el-button v-if="keyword || statusFilter !== 'enabled'" @click="clearFilters">
             清除筛选
           </el-button>
-          <el-button type="primary" @click="openCreateCourse">新增课程</el-button>
+          <el-button v-if="canManage" type="primary" @click="openCreateCourse">新增课程</el-button>
         </template>
       </EmptyState>
 
@@ -769,7 +774,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
           <footer class="course-card__actions">
             <el-button size="small" @click="openSessions(course)">课次</el-button>
             <el-button size="small" @click="openRecipe(course)">配方</el-button>
-            <el-button size="small" text type="primary" @click="openEditCourse(course)">
+            <el-button v-if="canManage" size="small" text type="primary" @click="openEditCourse(course)">
               编辑
             </el-button>
           </footer>
@@ -843,7 +848,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
       <div class="drawer-body">
         <div class="drawer-head">
           <p class="drawer-head__hint">新增课次默认使用当前最新的耗材配方</p>
-          <el-button type="primary" size="small" @click="openCreateSession">新增课次</el-button>
+          <el-button v-if="canManage" type="primary" size="small" @click="openCreateSession">新增课次</el-button>
         </div>
 
         <el-alert
@@ -871,7 +876,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
           description="添加课次后，可以设置这节课的耗材用量。"
         >
           <template #action>
-            <el-button @click="openCreateSession">新增课次</el-button>
+            <el-button v-if="canManage" @click="openCreateSession">新增课次</el-button>
           </template>
         </EmptyState>
         <el-table v-else :data="sessions" row-key="id" class="table-dense">
@@ -915,7 +920,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
           </el-table-column>
           <el-table-column label="操作" width="128" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" size="small" @click="openEditSession(row)">
+              <el-button v-if="canManage" link type="primary" size="small" @click="openEditSession(row)">
                 编辑
               </el-button>
               <el-button link type="primary" size="small" @click="openReview(row)">
@@ -1057,7 +1062,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
             <el-button :disabled="recipeItems.length >= MAX_RECIPE_ITEMS" @click="addRecipeItem">
               添加耗材
             </el-button>
-            <el-button type="primary" :loading="recipeSaving" @click="saveRecipe">
+            <el-button v-if="canManage" type="primary" :loading="recipeSaving" @click="saveRecipe">
               保存为新版本
             </el-button>
           </div>
@@ -1183,6 +1188,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
             {{ reviewSession.session_date }} · {{ reviewSession.headcount }} 人
           </p>
           <el-button
+            v-if="canManage"
             type="primary"
             size="small"
             :loading="reviewGenerating"
@@ -1208,7 +1214,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
           description="生成后可对比实际用量和配方标准用量。"
         >
           <template #action>
-            <el-button type="primary" :loading="reviewGenerating" @click="generateReview">
+            <el-button v-if="canManage" type="primary" :loading="reviewGenerating" @click="generateReview">
               生成复盘
             </el-button>
           </template>
@@ -1277,7 +1283,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
               />
             </el-form-item>
           </el-form>
-          <div class="review-actions">
+          <div v-if="canManage" class="review-actions">
             <el-button type="primary" :loading="reviewSaving" @click="saveReview">
               保存修改
             </el-button>

@@ -10,7 +10,7 @@ const isSuper = computed(
   () => (userStore.activeRole ?? userStore.user?.role) === 'super_admin',
 )
 
-const loading = ref(false)
+const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 const days = ref(90)

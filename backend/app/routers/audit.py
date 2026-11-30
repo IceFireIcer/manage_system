@@ -111,7 +111,7 @@ def _build_filters(
         filters.append(~OperationLog.action.startswith("llm_"))
         filters.append(OperationLog.action.notin_(SYSTEM_ONLY_ACTIONS))
     if action is not None and action.strip():
-        filters.append(OperationLog.action.contains(action.strip()))
+        filters.append(OperationLog.action == action.strip())
     if operator_id is not None:
         filters.append(OperationLog.operator_id == operator_id)
     if result is not None and result.strip():
@@ -371,5 +371,10 @@ def export_audit_logs(
     return Response(
         content=content,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Export-Total": str(total),
+            "X-Export-Exported": str(len(rows)),
+            "X-Export-Has-More": "true" if total > len(rows) else "false",
+        },
     )

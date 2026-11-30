@@ -341,7 +341,11 @@ async function handleRoleSwitch(nextRole) {
   }
   ElMessage.success(`已切换为${ROLE_LABEL[nextRole] ?? nextRole}视角`)
   const requiredPermission = route.meta?.permission
-  if (requiredPermission && !userStore.hasPermission(requiredPermission)) {
+  const superOnly = route.meta?.superOnly
+  if (
+    (requiredPermission && !userStore.hasPermission(requiredPermission)) ||
+    (superOnly && nextRole !== 'super_admin')
+  ) {
     router.push('/dashboard')
     return
   }
@@ -785,7 +789,7 @@ onBeforeUnmount(() => {
   padding: 0 16px 0 12px;
   background: var(--surface);
   border-bottom: 1px solid var(--line-soft);
-  box-shadow: 0 1px 2px rgb(23 38 60 / 3%);
+  box-shadow: var(--highlight-top-left), var(--shadow-xs);
 }
 
 .layout__icon-button {

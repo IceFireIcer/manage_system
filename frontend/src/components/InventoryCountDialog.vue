@@ -150,7 +150,7 @@ async function createCount() {
     if (!error.response) {
       errorMessage.value = '网络异常，盘点单是否创建成功未知，请关闭后重新进入核对。'
     } else if (error.response.status === 403) {
-      errorMessage.value = '仅班委可以发起盘点。'
+      errorMessage.value = '你没有权限发起库存盘点。'
     } else {
       errorMessage.value = error.response.data?.detail || '盘点单创建失败，请稍后重试。'
     }

@@ -56,19 +56,22 @@
   --brand-glow: rgb(29 90 214 / 7%);
 
   /* ---------- 圆角 ---------- */
-  --radius-xs: 4px;
-  --radius-control: 8px;
-  --radius-panel: 12px;
-  --radius-dialog: 16px;
+  --radius-xs: 5px;
+  --radius-control: 10px;
+  --radius-panel: 14px;
+  --radius-card: var(--radius-panel);
+  --radius-dialog: 18px;
   --radius-pill: 999px;
 
-  /* ---------- 阴影（光从上方来，5 级） ---------- */
-  --shadow-xs: 0 1px 2px rgb(23 38 60 / 4%);
-  --shadow-sm: 0 1px 3px rgb(23 38 60 / 6%), 0 1px 2px rgb(23 38 60 / 4%);
-  --shadow-md: 0 4px 12px rgb(23 38 60 / 7%), 0 1px 3px rgb(23 38 60 / 5%);
-  --shadow-lg: 0 12px 32px rgb(23 38 60 / 12%), 0 2px 8px rgb(23 38 60 / 6%);
-  --shadow-xl: 0 24px 60px rgb(23 38 60 / 16%), 0 8px 20px rgb(23 38 60 / 8%);
-  --shadow-popover: 0 8px 24px rgb(23 38 60 / 14%);
+  /* ---------- 阴影（左上光源，右下投影，5 级） ---------- */
+  --highlight-top-left: inset 1px 1px 0 rgb(255 255 255 / 55%);
+  --shadow-xs: 1px 1px 2px rgb(23 38 60 / 4%);
+  --shadow-sm: 1px 2px 4px rgb(23 38 60 / 5%), 2px 4px 10px rgb(23 38 60 / 4%);
+  --shadow-md: 2px 4px 8px rgb(23 38 60 / 5%), 4px 10px 20px rgb(23 38 60 / 6%);
+  --shadow-lg: 3px 6px 12px rgb(23 38 60 / 6%), 8px 16px 36px rgb(23 38 60 / 9%);
+  --shadow-xl: 5px 10px 20px rgb(23 38 60 / 7%), 12px 28px 64px rgb(23 38 60 / 12%);
+  --shadow-popover: 2px 4px 8px rgb(23 38 60 / 6%), 6px 12px 28px rgb(23 38 60 / 9%);
+  --page-glow: rgb(255 255 255 / 55%);
 
   /* ---------- 间距 ---------- */
   --space-1: 4px;
@@ -156,7 +159,7 @@
   --el-input-focus-border-color: var(--primary);
   --el-card-border-color: var(--line);
   --el-border-radius-base: var(--radius-control);
-  --el-border-radius-small: 6px;
+  --el-border-radius-small: var(--radius-xs);
   --el-border-radius-round: var(--radius-pill);
   --el-dialog-border-radius: var(--radius-dialog);
   --el-box-shadow: var(--shadow-md);
@@ -180,6 +183,35 @@
   box-sizing: border-box;
 }
 
+@supports (corner-shape: squircle) {
+  * {
+    corner-shape: squircle;
+  }
+
+  .el-avatar,
+  .el-radio__inner,
+  .el-switch__core,
+  .el-badge__content,
+  [class*="avatar"],
+  [class*="badge"],
+  [class*="circle"],
+  [class*="round"],
+  .profile__avatar,
+  .profile__avatar-image,
+  .layout__avatar,
+  .empty-state__icon,
+  .overview__stat-dot,
+  .startup__spinner,
+  .assistant__toolcall,
+  .incidents__status,
+  .footprint__signal-badge,
+  .restock__reason,
+  .dashboard__trend-track,
+  .dashboard__trend-bar {
+    corner-shape: round;
+  }
+}
+
 html,
 body {
   margin: 0;
@@ -188,7 +220,9 @@ body {
 }
 
 body {
-  background: var(--page);
+  background:
+    radial-gradient(1100px 600px at 0% 0%, var(--page-glow), transparent 62%),
+    var(--page);
   color: var(--text-secondary);
   font-family: var(--font-family);
   font-size: 14px;
@@ -338,7 +372,7 @@ select {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--highlight-top-left), var(--shadow-sm);
 }
 
 .panel--flat {
@@ -572,7 +606,7 @@ select {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 56px 24px;
+  padding: 36px 24px;
   text-align: center;
 }
 
@@ -580,29 +614,28 @@ select {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 18px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-panel);
-  background: linear-gradient(180deg, var(--surface-subtle), var(--surface-sunken));
-  box-shadow: var(--shadow-xs);
+  width: 44px;
+  height: 44px;
+  margin-bottom: 12px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface-muted);
   color: var(--text-muted);
 }
 
 .empty-state__title {
-  margin: 0 0 8px;
-  font-size: 16px;
-  line-height: 24px;
+  margin: 0 0 4px;
+  font-size: 14px;
+  line-height: 22px;
   font-weight: 600;
-  color: var(--text);
+  color: var(--text-secondary);
 }
 
 .empty-state__desc {
   max-width: 44ch;
   margin: 0;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--text-muted);
   text-wrap: pretty;
 }
@@ -612,39 +645,63 @@ select {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  margin-top: 24px;
+  margin-top: 16px;
 }
 
 .empty-state__action .el-button + .el-button {
   margin-left: 0;
 }
 
+.empty-state--compact {
+  padding: 20px 16px;
+}
+
+.empty-state--compact .empty-state__icon {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 8px;
+}
+
+.empty-state--compact .empty-state__icon .el-icon {
+  font-size: 18px;
+}
+
+.empty-state--compact .empty-state__title {
+  margin-bottom: 2px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.empty-state--compact .empty-state__desc {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.empty-state--compact .empty-state__action {
+  margin-top: 12px;
+}
+
 .empty-state--warning .empty-state__icon {
-  border-color: var(--warning-line);
   background: var(--warning-soft);
   color: var(--warning);
 }
 
 .empty-state--danger .empty-state__icon {
-  border-color: var(--danger-line);
   background: var(--danger-soft);
   color: var(--danger);
 }
 
 .empty-state--info .empty-state__icon {
-  border-color: var(--info-line);
   background: var(--info-soft);
   color: var(--info);
 }
 
 .empty-state--success .empty-state__icon {
-  border-color: var(--success-line);
   background: var(--success-soft);
   color: var(--success);
 }
 
 .empty-state--primary .empty-state__icon {
-  border-color: var(--primary-200);
   background: var(--primary-50);
   color: var(--primary);
 }
@@ -809,7 +866,7 @@ select {
 
 .el-dialog {
   border: 1px solid var(--line-soft);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--highlight-top-left), var(--shadow-lg);
 }
 
 .el-dialog__header {
@@ -845,13 +902,13 @@ select {
 .el-message,
 .el-message-box {
   border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--highlight-top-left), var(--shadow-lg);
 }
 
 .el-popper.is-light {
   border-color: var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow-popover);
+  border-radius: var(--radius-control);
+  box-shadow: var(--highlight-top-left), var(--shadow-popover);
 }
 
 .el-dropdown-menu__item {

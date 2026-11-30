@@ -3,8 +3,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 
-const loading = ref(false)
+const loading = ref(true)
 const features = ref([])
 const providers = ref([])
 const prompts = ref([])
@@ -86,6 +87,18 @@ function formatTime(value) {
   return String(value).replace('T', ' ').slice(0, 19)
 }
 
+function formatApiError(error, fallback) {
+  const detail = error.response?.data?.detail
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) => (typeof item === 'string' ? item : item?.msg))
+      .filter(Boolean)
+    if (messages.length) return messages.join('；')
+  }
+  if (typeof detail === 'string' && detail) return detail
+  return fallback
+}
+
 async function loadAll() {
   loading.value = true
   try {
@@ -104,7 +117,7 @@ async function loadAll() {
     }
     syncBindingDrafts()
   } catch (error) {
-    ElMessage.error(error.response?.data?.detail || '加载 AI 助手设置失败')
+    ElMessage.error(formatApiError(error, '加载 AI 助手设置失败'))
   } finally {
     loading.value = false
   }
@@ -160,12 +173,13 @@ async function submitProvider() {
       await api.patch(`/llm/providers/${providerDialog.id}`, payload)
       ElMessage.success('AI 服务已更新')
     } else {
+      await api.post('/llm/providers', payload)
       ElMessage.success('AI 服务已创建')
     }
     providerDialog.visible = false
     await loadAll()
   } catch (error) {
-    ElMessage.error(error.response?.data?.detail || '保存 AI 服务失败')
+    ElMessage.error(formatApiError(error, '保存 AI 服务失败'))
   } finally {
     providerDialog.saving = false
   }
@@ -182,8 +196,9 @@ async function deleteProvider(row) {
   try {
     await api.delete(`/llm/providers/${row.id}`)
     ElMessage.success('AI 服务已删除')
+    await loadAll()
   } catch (error) {
-    ElMessage.error(error.response?.data?.detail || '删除 AI 服务失败')
+    ElMessage.error(formatApiError(error, '删除 AI 服务失败'))
   }
 }
 
@@ -221,7 +236,7 @@ async function runTest(request, label) {
       ElMessage.error(`连接失败：${data.message}`)
     }
   } catch (error) {
-    ElMessage.error(error.response?.data?.detail || '测试连接失败')
+    ElMessage.error(formatApiError(error, '测试连接失败'))
   }
 }
 
@@ -255,10 +270,17 @@ async function submitPrompt() {
       })
       ElMessage.success('指令已更新')
     } else {
+      await api.post('/llm/prompts', {
+        feature: promptDialog.feature,
+        system_prompt: promptDialog.system_prompt.trim(),
+        enabled: promptDialog.enabled,
+      })
       ElMessage.success('指令已创建')
     }
+    promptDialog.visible = false
+    await loadAll()
   } catch (error) {
-    ElMessage.error(error.response?.data?.detail || '保存指令失败')
+    ElMessage.error(formatApiError(error, '保存指令失败'))
   } finally {
     promptDialog.saving = false
   }
@@ -271,7 +293,7 @@ async function activatePrompt(row, rollback = false) {
     ElMessage.success(rollback ? `已回滚到 v${row.version}` : `已激活 v${row.version}`)
     await loadAll()
   } catch (error) {
-    ElMessage.error(error.response?.data?.detail || '操作失败')
+    ElMessage.error(formatApiError(error, '操作失败'))
   }
 }
 
@@ -284,8 +306,9 @@ async function saveBinding(feature) {
       enabled: draft.enabled,
     })
     ElMessage.success('功能配置已保存')
+    await loadAll()
   } catch (error) {
-    ElMessage.error(error.response?.data?.detail || '保存功能配置失败')
+    ElMessage.error(formatApiError(error, '保存功能配置失败'))
   }
 }
 
@@ -303,7 +326,7 @@ onMounted(loadAll)
           <el-button type="primary" size="small" @click="openCreateProvider">新增 AI 服务</el-button>
         </div>
       </template>
-      <el-table :data="providers" size="small" empty-text="暂无 AI 服务">
+      <el-table :data="providers" size="small">
         <el-table-column prop="name" label="名称" min-width="120">
           <template #default="{ row }">
             {{ row.name }}
@@ -338,6 +361,9 @@ onMounted(loadAll)
             <el-button link type="danger" size="small" @click="deleteProvider(row)">删除</el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <EmptyState compact title="暂无 AI 服务" description="新增服务后会显示在这里。" />
+        </template>
       </el-table>
     </el-card>
 
@@ -358,7 +384,7 @@ onMounted(loadAll)
           </div>
         </div>
       </template>
-      <el-table :data="featurePrompts" size="small" empty-text="暂无指令版本">
+      <el-table :data="featurePrompts" size="small">
         <el-table-column prop="version" label="版本" width="80">
           <template #default="{ row }">v{{ row.version }}</template>
         </el-table-column>
@@ -395,6 +421,9 @@ onMounted(loadAll)
             <el-button link type="primary" size="small" @click="openEditPrompt(row)">编辑</el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <EmptyState compact title="暂无指令版本" description="新建版本后会显示在这里。" />
+        </template>
       </el-table>
     </el-card>
 
@@ -404,7 +433,7 @@ onMounted(loadAll)
           <span>功能配置</span>
         </div>
       </template>
-      <el-table :data="features" size="small" empty-text="暂无功能">
+      <el-table :data="features" size="small">
         <el-table-column label="功能" min-width="150">
           <template #default="{ row }">
             <div class="feature-name">{{ row.label }}</div>
@@ -457,6 +486,9 @@ onMounted(loadAll)
             <el-button link type="primary" size="small" @click="saveBinding(row.key)">保存</el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <EmptyState compact title="暂无功能" />
+        </template>
       </el-table>
     </el-card>
 

@@ -161,7 +161,9 @@ def login(
     retry_after, should_log_throttle = login_throttle.check(account_key, source)
     if retry_after > 0:
         if should_log_throttle:
-            _log_login(db, None, account, f"账号 {account} 登录被节流")
+            _log_login(
+                db, None, account, f"账号 {account} 登录被节流", result="failure"
+            )
             db.commit()
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -173,14 +175,14 @@ def login(
     user = db.scalars(select(User).where(User.account == account)).first()
     if user is None or not verify_password(payload.password, user.password_hash):
         newly_blocked = login_throttle.record_failure(account_key, source)
-        _log_login(db, user, account, f"账号 {account} 密码错误")
+        _log_login(db, user, account, f"账号 {account} 密码错误", result="failure")
         db.commit()
         if newly_blocked and trim_auth_logs(db, settings) > 0:
             db.commit()
         raise error
     if user.status != "enabled":
         newly_blocked = login_throttle.record_failure(account_key, source)
-        _log_login(db, user, account, f"账号 {account} 已被停用")
+        _log_login(db, user, account, f"账号 {account} 已被停用", result="failure")
         db.commit()
         if newly_blocked and trim_auth_logs(db, settings) > 0:
             db.commit()

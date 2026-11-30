@@ -28,15 +28,21 @@ const ROLE_CLASSES = {
 
 const actorRole = computed(() => userStore.activeRole ?? userStore.user?.role)
 const isSuperAdmin = computed(() => actorRole.value === 'super_admin')
-const assignableRoles = computed(() =>
-  isSuperAdmin.value
-    ? ['super_admin', 'teacher', 'admin', 'student']
-    : ['admin', 'student'],
-)
+const assignableRoles = computed(() => {
+  if (isSuperAdmin.value) return ['super_admin', 'teacher', 'admin', 'student']
+  if (actorRole.value === 'teacher') return ['admin', 'student']
+  return ['student']
+})
+const canManageRoles = computed(() => ['super_admin', 'teacher'].includes(actorRole.value))
+
+function canManageRow(row) {
+  if (isSuperAdmin.value || actorRole.value === 'teacher') return true
+  return row.role === 'student'
+}
 
 const accounts = ref([])
 const classes = ref([])
-const loading = ref(false)
+const loading = ref(true)
 const loaded = ref(false)
 const filters = reactive({ role: '', status: '', keyword: '' })
 
@@ -158,7 +164,7 @@ async function submitCreate() {
     createVisible.value = false
     await fetchAccounts()
   } catch (error) {
-    createError.value = error.response?.data?.detail || '创建失败，请稍后重试'
+    createError.value = errorMessage(error, '创建失败，请稍后重试', '创建失败，请稍后重试')
   } finally {
     creating.value = false
   }
@@ -189,7 +195,7 @@ async function submitEdit() {
     editVisible.value = false
     await fetchAccounts()
   } catch (error) {
-    editError.value = error.response?.data?.detail || '更新失败，请稍后重试'
+    editError.value = errorMessage(error, '更新失败，请稍后重试', '更新失败，请稍后重试')
   } finally {
     editing.value = false
   }
@@ -218,7 +224,7 @@ async function submitRoles() {
     rolesVisible.value = false
     await fetchAccounts()
   } catch (error) {
-    rolesError.value = error.response?.data?.detail || '更新失败，请稍后重试'
+    rolesError.value = errorMessage(error, '更新失败，请稍后重试', '更新失败，请稍后重试')
   } finally {
     rolesSaving.value = false
   }
@@ -272,7 +278,9 @@ function errorMessage(error, fallback, unconfirmed) {
   if (!error?.response) return unconfirmed
   const detail = error.response?.data?.detail
   if (Array.isArray(detail)) {
-    const messages = detail.map((item) => item?.msg).filter(Boolean)
+    const messages = detail
+      .map((item) => (typeof item === 'string' ? item : item?.msg))
+      .filter(Boolean)
     return messages.length ? messages.join('；') : fallback
   }
   if (detail) return String(detail)
@@ -497,9 +505,9 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <span v-if="row.id === userStore.user?.id" class="accounts__muted">当前账号</span>
-            <template v-else>
+            <template v-else-if="canManageRow(row)">
               <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-              <el-button link type="primary" size="small" @click="openRoles(row)">角色</el-button>
+              <el-button v-if="canManageRoles" link type="primary" size="small" @click="openRoles(row)">角色</el-button>
               <el-dropdown trigger="click">
                 <el-button link type="primary" size="small">更多</el-button>
                 <template #dropdown>
@@ -519,10 +527,11 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
                 </template>
               </el-dropdown>
             </template>
+            <span v-else class="accounts__muted">不可管理</span>
           </template>
         </el-table-column>
         <template #empty>
-          <EmptyState title="没有符合条件的账号" description="调整筛选条件或新增账号。" />
+          <EmptyState compact title="没有符合条件的账号" description="调整筛选条件或新增账号。" />
         </template>
       </el-table>
     </div>

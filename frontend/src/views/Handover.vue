@@ -26,7 +26,7 @@ const PAGE_SIZE = 20
 const items = ref([])
 const total = ref(0)
 const page = ref(1)
-const loading = ref(false)
+const loading = ref(true)
 const error = ref('')
 
 const createVisible = ref(false)
@@ -301,6 +301,7 @@ onBeforeUnmount(() => {
 
       <EmptyState
         v-if="!loading && !items.length && !error"
+        compact
         title="暂无交接清单"
         description="生成清单后会在此处显示"
       />
@@ -412,6 +413,7 @@ onBeforeUnmount(() => {
 
           <EmptyState
             v-if="!detail.items.length"
+            compact
             title="本次交接无待办"
             description="清单已生成，可以直接确认"
           />

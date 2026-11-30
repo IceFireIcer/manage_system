@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -15,7 +16,7 @@ from app.config import get_settings
 from app.database import Base, get_db
 from app.deps import require_permission, require_super_admin
 from app.login_throttle import login_throttle
-from app.models import User
+from app.models import Class, ClassTerm, User
 from app.operation_log import record_operation
 from app.permissions import ensure_catalog_seeded
 from app.roles import ensure_grants
@@ -23,6 +24,8 @@ from app.security import hash_password
 from app.setup_service import get_setting, record_initial_setup, set_setting
 
 router = APIRouter(prefix="/api/v1/settings", tags=["settings"])
+
+logger = logging.getLogger(__name__)
 
 ASSISTANT_RETENTION_KEY = "assistant_retention_days"
 RETENTION_MIN = 0
@@ -53,6 +56,9 @@ class SystemResetOut(BaseModel):
 
 RESET_CONFIRM_TEXT = "重置系统"
 RESET_PRESERVED_TABLES = {"alembic_version"}
+DEFAULT_CLASS_ID = 1
+DEFAULT_CLASS_NAME = "默认班级"
+DEFAULT_TERM_NAME = "默认学期"
 
 
 def _clear_all_tables(db: Session) -> None:
@@ -143,12 +149,28 @@ def reset_system(
     _clear_all_tables(db)
     ensure_catalog_seeded(db)
 
+    default_class = Class(
+        id=DEFAULT_CLASS_ID,
+        name=DEFAULT_CLASS_NAME,
+        code="",
+        status="enabled",
+    )
+    db.add(default_class)
+    db.flush()
+    db.add(
+        ClassTerm(
+            class_id=DEFAULT_CLASS_ID,
+            name=DEFAULT_TERM_NAME,
+            status="active",
+        )
+    )
+
     admin = User(
         account=account,
         password_hash=password_hash,
         name=name,
         role="super_admin",
-        class_id=1,
+        class_id=DEFAULT_CLASS_ID,
         status="enabled",
         must_change_password=True,
         session_version=previous_session_version + 1,
@@ -157,8 +179,12 @@ def reset_system(
     db.flush()
     ensure_grants(db, admin, roles=("super_admin",))
     record_initial_setup(db, admin_account=admin.account)
+    db.commit()
     login_throttle.reset()
-    agent_service.clear_cache()
+    try:
+        agent_service.clear_cache()
+    except Exception:
+        logger.warning("系统重置后清理智能体缓存失败", exc_info=True)
     return SystemResetOut(
         reset=True,
         admin_account=admin.account,

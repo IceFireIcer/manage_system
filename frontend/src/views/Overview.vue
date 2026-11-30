@@ -26,6 +26,7 @@ const activeRole = computed(() => userStore.activeRole ?? userStore.user?.role)
 const isStudent = computed(() => activeRole.value === 'student')
 const isAdmin = computed(() => userStore.hasPermission('inventory.manage'))
 const canAudit = computed(() => userStore.hasPermission('inventory.manage'))
+const canRestock = computed(() => userStore.hasPermission('restock.manage'))
 const canManageAlerts = computed(() => userStore.hasPermission('inventory.manage'))
 
 const ALERT_STATUS_META = {
@@ -794,7 +795,7 @@ onBeforeUnmount(() => {
                   登记领用
                 </el-button>
                 <el-dropdown
-                  v-if="isAdmin || canAudit"
+                  v-if="isAdmin || canAudit || canRestock"
                   trigger="click"
                   placement="bottom-end"
                 >
@@ -804,7 +805,7 @@ onBeforeUnmount(() => {
                   </el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
-                      <el-dropdown-item v-if="isAdmin" @click="openReceive(row)">收货</el-dropdown-item>
+                      <el-dropdown-item v-if="canRestock" @click="openReceive(row)">收货</el-dropdown-item>
                       <el-dropdown-item
                         v-if="row.is_out && canAudit"
                         @click="goSuggestion(row)"
@@ -876,11 +877,11 @@ onBeforeUnmount(() => {
             >
               登记领用
             </el-button>
-            <el-dropdown v-if="isAdmin || canAudit" trigger="click" placement="bottom-end">
+            <el-dropdown v-if="isAdmin || canAudit || canRestock" trigger="click" placement="bottom-end">
               <el-button size="small" :aria-label="`${row.name} 更多操作`">更多</el-button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item v-if="isAdmin" @click="openReceive(row)">收货</el-dropdown-item>
+                  <el-dropdown-item v-if="canRestock" @click="openReceive(row)">收货</el-dropdown-item>
                   <el-dropdown-item v-if="row.is_out && canAudit" @click="goSuggestion(row)">
                     补货建议
                   </el-dropdown-item>

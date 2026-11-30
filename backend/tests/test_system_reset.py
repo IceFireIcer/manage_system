@@ -1,4 +1,4 @@
-from app.models import Permission, SystemSetting, User
+from app.models import Class, ClassTerm, Permission, SystemSetting, User
 from app.security import hash_password
 from sqlalchemy import func, select
 
@@ -81,6 +81,11 @@ def test_reset_clears_data_and_forces_setup(client, db_session) -> None:
     db_session.expire_all()
     users = db_session.scalars(select(User)).all()
     assert [user.account for user in users] == [NEW_ACCOUNT]
+    assert users[0].class_id == 1
+    default_class = db_session.get(Class, 1)
+    assert default_class is not None
+    assert default_class.name == "默认班级"
+    assert db_session.scalar(select(func.count()).select_from(ClassTerm)) == 1
     assert db_session.get(SystemSetting, "legacy_key") is None
     assert db_session.get(SystemSetting, "setup_completed").value == "0"
     assert db_session.scalar(select(func.count()).select_from(Permission)) > 0

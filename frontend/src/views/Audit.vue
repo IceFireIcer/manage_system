@@ -1,9 +1,11 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
 import api from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
+import InventoryAuditDrawer from '../components/InventoryAuditDrawer.vue'
 import LogDetailDrawer from '../components/LogDetailDrawer.vue'
 import {
   ACTIONS,
@@ -20,6 +22,7 @@ import { useUserStore } from '../stores/user'
 const RESULT_MAP = Object.fromEntries(RESULTS.map((item) => [item.value, item]))
 
 const userStore = useUserStore()
+const router = useRouter()
 const isSuper = computed(
   () => (userStore.activeRole ?? userStore.user?.role) === 'super_admin',
 )
@@ -33,7 +36,7 @@ const actionOptions = computed(() =>
 )
 
 const logs = ref([])
-const loading = ref(false)
+const loading = ref(true)
 const error = ref('')
 const filterError = ref('')
 const staleError = ref(false)
@@ -59,6 +62,7 @@ const applied = reactive({
 })
 const page = reactive({ current: 1, size: 20, total: 0 })
 const detail = reactive({ visible: false, log: null })
+const audit = reactive({ visible: false, consumableId: null, consumableName: '' })
 
 let requestSeq = 0
 let active = true
@@ -223,8 +227,8 @@ function snapshotName(row) {
 
 function targetLabel(row) {
   const typeName = TARGET_NAMES[row.target_type] ?? row.target_type ?? '—'
-  if (!row.target_id) return typeName
   const name = row.target_label || snapshotName(row)
+  if (!row.target_id) return name ? `${typeName}（${name}）` : typeName
   if (name) return `${typeName} #${row.target_id}（${name}）`
   return `${typeName} #${row.target_id}`
 }
@@ -291,7 +295,16 @@ async function handleExport() {
     link.click()
     document.body.removeChild(link)
     window.URL.revokeObjectURL(url)
-    ElMessage.success('导出完成')
+    const exported = Number(response.headers?.['x-export-exported'] ?? 0)
+    const total = Number(response.headers?.['x-export-total'] ?? 0)
+    const hasMore = String(response.headers?.['x-export-has-more'] ?? '') === 'true'
+    if (!exported) {
+      ElMessage.warning('当前筛选没有可导出的记录')
+    } else if (hasMore) {
+      ElMessage.warning(`已导出前 ${exported} 条，共 ${total} 条，请缩小筛选范围后再导出`)
+    } else {
+      ElMessage.success('导出完成')
+    }
   } catch {
     ElMessage.error('导出失败，请稍后重试')
   } finally {
@@ -302,6 +315,24 @@ async function handleExport() {
 function openDetail(row) {
   detail.log = row
   detail.visible = true
+}
+
+function handleViewConsumable(payload) {
+  detail.visible = false
+  audit.consumableId = payload.id
+  audit.consumableName = payload.name || ''
+  audit.visible = true
+}
+
+function handleViewRequisition(id) {
+  detail.visible = false
+  router.push({ path: '/records', query: { requisition_id: id } })
+}
+
+function handleAuditSource() {
+  const id = audit.consumableId
+  audit.visible = false
+  router.push({ path: '/records', query: { consumable_id: id } })
 }
 
 function handleResize() {
@@ -518,7 +549,19 @@ onBeforeUnmount(() => {
       </template>
     </section>
 
-    <LogDetailDrawer v-model="detail.visible" :log="detail.log" />
+    <LogDetailDrawer
+      v-model="detail.visible"
+      :log="detail.log"
+      @view-requisition="handleViewRequisition"
+      @view-consumable="handleViewConsumable"
+    />
+
+    <InventoryAuditDrawer
+      v-model="audit.visible"
+      :consumable-id="audit.consumableId"
+      :consumable-name="audit.consumableName"
+      @view-source="handleAuditSource"
+    />
   </div>
 </template>
 

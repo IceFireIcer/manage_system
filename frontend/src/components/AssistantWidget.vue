@@ -267,6 +267,7 @@ watch(
   () => open.value,
   (value) => {
     if (value) {
+      loadStatus()
       loadThreads()
       scrollToBottom()
     }
@@ -482,17 +483,17 @@ onBeforeUnmount(() => {
   width: 56px;
   height: 56px;
   border: none;
-  border-radius: 16px;
+  border-radius: var(--radius-panel);
   background: var(--primary);
   color: #ffffff;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgb(23 38 60 / 22%);
+  box-shadow: var(--highlight-top-left), var(--shadow-md);
   transition: transform var(--duration-hover) ease, box-shadow var(--duration-hover) ease;
 }
 
 .assistant__launcher:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgb(23 38 60 / 26%);
+  box-shadow: var(--highlight-top-left), var(--shadow-lg);
 }
 
 .assistant__panel {
@@ -502,9 +503,9 @@ onBeforeUnmount(() => {
   height: 560px;
   overflow: hidden;
   border: 1px solid var(--line-soft);
-  border-radius: 16px;
+  border-radius: var(--radius-panel);
   background: var(--surface);
-  box-shadow: 0 18px 48px rgb(23 38 60 / 22%);
+  box-shadow: var(--highlight-top-left), var(--shadow-lg);
 }
 
 .assistant__panel--full {

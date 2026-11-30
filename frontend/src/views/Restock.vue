@@ -53,9 +53,7 @@ const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 const isAdmin = computed(() => userStore.hasPermission('restock.manage'))
-const canFeedback = computed(
-  () => userStore.user?.role === 'teacher' || ['super_admin', 'admin'].includes(userStore.user?.role),
-)
+const canFeedback = computed(() => userStore.hasPermission('restock.manage'))
 
 const items = ref([])
 const ruleSpec = ref(null)
@@ -506,7 +504,7 @@ onBeforeUnmount(() => {
     <PageHeader title="补货建议" :breadcrumb="['库存分析', '补货建议']">
       <template #actions>
         <span class="restock__patrol">检查时间 {{ generatedAtText }}</span>
-        <el-button :loading="loading" @click="fetchSuggestions(true)">
+        <el-button v-if="isAdmin" :loading="loading" @click="fetchSuggestions(true)">
           {{ loading ? '检查中…' : '重新检查' }}
         </el-button>
       </template>
@@ -554,10 +552,10 @@ onBeforeUnmount(() => {
         show-icon
         title="本次检查失败，显示上次结果"
       />
-      <el-button link type="primary" @click="fetchSuggestions(true)">重试</el-button>
+      <el-button v-if="isAdmin" link type="primary" @click="fetchSuggestions(true)">重试</el-button>
     </div>
 
-    <div v-if="!items.length && loading" class="restock__loading" aria-busy="true">
+    <div v-if="!items.length && (loading || !hasFetched)" class="restock__loading" aria-busy="true">
       <p class="restock__loading-text">正在检查库存…</p>
       <div class="restock__grid">
         <div v-for="index in 3" :key="index" class="panel restock__card">
@@ -572,7 +570,12 @@ onBeforeUnmount(() => {
       :description="emptyDescription"
     >
       <template #action>
-        <el-button type="primary" :loading="loading" @click="fetchSuggestions(true)">
+        <el-button
+          v-if="isAdmin"
+          type="primary"
+          :loading="loading"
+          @click="fetchSuggestions(true)"
+        >
           重新检查
         </el-button>
       </template>

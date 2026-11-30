@@ -27,6 +27,21 @@ const reasonError = ref('')
 const requestError = ref('')
 const submitting = ref(false)
 const reasonInputRef = ref(null)
+const requestId = ref('')
+let requestSignature = ''
+
+function newRequestId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
+  return `return-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
+function ensureRequestId(signature) {
+  if (!requestId.value || signature !== requestSignature) {
+    requestId.value = newRequestId()
+    requestSignature = signature
+  }
+  return requestId.value
+}
 
 const visible = computed({
   get: () => props.modelValue,
@@ -83,6 +98,8 @@ function resetState() {
   quantityError.value = ''
   reasonError.value = ''
   requestError.value = ''
+  requestId.value = ''
+  requestSignature = ''
 }
 
 function clearErrors() {
@@ -118,7 +135,11 @@ async function handleConfirm() {
   }
   submitting.value = true
   try {
-    const payload = { quantity: value }
+    const signature = JSON.stringify([value, trimmed, remark.value.trim()])
+    const payload = {
+      quantity: value,
+      request_id: ensureRequestId(signature),
+    }
     if (trimmed) payload.reason = trimmed
     if (remark.value.trim()) payload.remark = remark.value.trim()
     const { data } = await api.post(

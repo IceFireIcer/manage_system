@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MoreFilled } from '@element-plus/icons-vue'
 import api from '../api'
+import { useUserStore } from '../stores/user'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import RestockDialog from '../components/RestockDialog.vue'
@@ -11,7 +12,10 @@ import LedgerImportDialog from '../components/LedgerImportDialog.vue'
 
 const router = useRouter()
 const route = useRoute()
+const userStore = useUserStore()
 const focusId = ref(0)
+const canManage = computed(() => userStore.hasPermission('consumable.manage'))
+const canRestock = computed(() => userStore.hasPermission('restock.manage'))
 
 const UNIT_OPTIONS = ['卷', '张', '支', '个', '米', '根']
 
@@ -502,8 +506,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
   <div class="consumables">
     <PageHeader title="耗材档案" :breadcrumb="['日常管理', '耗材档案']">
       <template #actions>
-        <el-button @click="ledgerImportVisible = true">导入台账</el-button>
-        <el-button type="primary" @click="openCreate">新增耗材</el-button>
+        <el-button v-if="canManage" @click="ledgerImportVisible = true">导入台账</el-button>
+        <el-button v-if="canManage" type="primary" @click="openCreate">新增耗材</el-button>
       </template>
     </PageHeader>
 
@@ -515,7 +519,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
         @change="handleStatusChange"
       >
         <el-radio-button value="enabled">启用中</el-radio-button>
-        <el-radio-button value="disabled">已停用</el-radio-button>
+        <el-radio-button v-if="canManage" value="disabled">已停用</el-radio-button>
       </el-radio-group>
       <div class="consumables__search">
         <el-input
@@ -612,6 +616,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
             <template #default="{ row }">
               <div class="consumables__row-actions">
                 <el-button
+                  v-if="canManage"
                   link
                   type="primary"
                   size="small"
@@ -636,19 +641,28 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
                   </el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
-                      <el-dropdown-item v-if="row.status === 'enabled'" command="receive">
+                      <el-dropdown-item
+                        v-if="row.status === 'enabled' && canRestock"
+                        command="receive"
+                      >
                         收货
                       </el-dropdown-item>
-                      <el-dropdown-item command="records">查流水</el-dropdown-item>
+                      <el-dropdown-item command="records">查领用记录</el-dropdown-item>
                       <el-dropdown-item
-                        v-if="row.status === 'enabled'"
+                        v-if="canManage && row.status === 'enabled'"
                         divided
                         command="disable"
                         class="consumables__danger-item"
                       >
                         停用
                       </el-dropdown-item>
-                      <el-dropdown-item v-else command="enable">启用</el-dropdown-item>
+                      <el-dropdown-item
+                        v-else-if="canManage"
+                        divided
+                        command="enable"
+                      >
+                        启用
+                      </el-dropdown-item>
                     </el-dropdown-menu>
                   </template>
                 </el-dropdown>
@@ -659,26 +673,29 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
           <template #empty>
             <EmptyState
               v-if="emptyMode === 'enabled'"
+              compact
               title="还没有启用中的耗材"
               description="新增后默认启用，可立即登记领用。"
             >
               <template #action>
-                <el-button @click="openCreate">新增耗材</el-button>
-                <el-button text @click="handleStatusChange('disabled')">查看已停用</el-button>
+                <el-button v-if="canManage" @click="openCreate">新增耗材</el-button>
+                <el-button v-if="canManage" text @click="handleStatusChange('disabled')">查看已停用</el-button>
               </template>
             </EmptyState>
             <EmptyState
               v-else-if="emptyMode === 'disabled'"
+              compact
               title="暂无停用耗材"
               description="停用后的耗材会保留在这里。"
             >
               <template #action>
                 <el-button text @click="handleStatusChange('enabled')">查看启用中</el-button>
-                <el-button @click="openCreate">新增耗材</el-button>
+                <el-button v-if="canManage" @click="openCreate">新增耗材</el-button>
               </template>
             </EmptyState>
             <EmptyState
               v-else
+              compact
               title="没有符合条件的耗材"
               :description="`没有找到与「${keyword.trim()}」匹配的结果。`"
             >

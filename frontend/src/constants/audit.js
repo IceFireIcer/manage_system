@@ -130,7 +130,7 @@ export const SYSTEM_ONLY_ACTIONS = new Set([
   'admin_handover_create',
   'admin_recover',
   'admin_recover_rejected',
-  'permission_override_update',
+
   'permission_role_update',
 ])
 

@@ -410,7 +410,7 @@ def _serialize_row(
         posted_at=requisition.posted_at,
         consumable_name=requisition.name_snapshot or consumable.name,
         consumable_spec=requisition.spec_snapshot or consumable.spec,
-        unit=requisition.unit_snapshot,
+        unit=requisition.unit_snapshot or consumable.unit,
         quantity=requisition.quantity,
         user_id=requisition.user_id,
         user_name=user.name,
@@ -1216,7 +1216,7 @@ def _class_signal_change_ratio(current: int, previous: int) -> float | None:
 @router.get("/class-signals")
 def get_class_signals(
     db: Annotated[Session, Depends(get_db)],
-    current_user: CurrentUser,
+    current_user: RecordViewer,
     window: Annotated[int, Query()] = consumption_core.DEFAULT_WINDOW,
 ) -> ClassSignalsOut:
     if window not in CLASS_SIGNAL_WINDOWS:
@@ -1825,7 +1825,7 @@ def _record_out(
             record.name_snapshot
             or (consumable.name if consumable else f"耗材#{record.consumable_id}")
         ),
-        unit=record.unit_snapshot,
+        unit=record.unit_snapshot or (consumable.unit if consumable else ""),
         user_id=record.user_id,
         user_name=user.name if user else f"用户#{record.user_id}",
         quantity=record.quantity,

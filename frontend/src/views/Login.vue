@@ -150,6 +150,14 @@ async function handleSubmit() {
       passwordRef.value?.focus()
       passwordRef.value?.select()
       announce(`${formError.value}。${formErrorHint.value}`, { assertive: true })
+    } else if (status === 429) {
+      const retryAfter = Number(error.response?.headers?.['retry-after'] ?? 0)
+      formError.value =
+        retryAfter > 0
+          ? `登录尝试过于频繁，请 ${retryAfter} 秒后再试`
+          : '登录尝试过于频繁，请稍后再试'
+      formErrorHint.value = '为保护账号安全，连续失败会被暂时限制登录'
+      announce(formError.value, { assertive: true })
     } else {
       formError.value = '暂时无法登录，请检查连接后重试'
       announce(

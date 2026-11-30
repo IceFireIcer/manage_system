@@ -16,10 +16,12 @@ const ROLE_LABEL = {
   student: '学生',
 }
 
-const isSuperAdmin = computed(() => userStore.user?.role === 'super_admin')
+const isSuperAdmin = computed(
+  () => (userStore.activeRole ?? userStore.user?.role) === 'super_admin',
+)
 
 const classes = ref([])
-const loading = ref(false)
+const loading = ref(true)
 const activeClassId = ref(null)
 const classDetail = ref(null)
 const teachers = ref([])
@@ -39,6 +41,11 @@ const termForm = reactive({
 
 const activeClass = computed(
   () => classes.value.find((item) => item.id === activeClassId.value) ?? null,
+)
+const availableTeacherCandidates = computed(() =>
+  teacherCandidates.value.filter(
+    (candidate) => !teachers.value.some((teacher) => teacher.user_id === candidate.id),
+  ),
 )
 
 async function loadClasses() {
@@ -81,6 +88,7 @@ async function loadClassDetail(classId) {
 async function selectClass(classId) {
   activeClassId.value = classId
   await loadClassDetail(classId)
+  await loadTeacherCandidates()
 }
 
 async function loadTeacherCandidates() {
@@ -285,7 +293,7 @@ onMounted(async () => {
             </div>
           </template>
           <el-skeleton v-if="loading" :rows="4" animated />
-          <EmptyState v-else-if="!classes.length" title="暂无班级" />
+          <EmptyState v-else-if="!classes.length" compact title="暂无班级" />
           <ul v-else class="classes-page__list">
             <li
               v-for="item in classes"
@@ -304,7 +312,10 @@ onMounted(async () => {
       </el-col>
 
       <el-col :xs="24" :md="16">
-        <el-card v-if="activeClass" shadow="never" class="classes-page__panel">
+        <el-card v-if="loading && !activeClass" shadow="never" class="classes-page__panel">
+          <el-skeleton :rows="6" animated />
+        </el-card>
+        <el-card v-else-if="activeClass" shadow="never" class="classes-page__panel">
           <template #header>
             <div class="classes-page__panel-head">
               <span>{{ activeClass.name }}</span>
@@ -329,7 +340,7 @@ onMounted(async () => {
               <span>学期</span>
               <el-button size="small" type="primary" @click="openCreateTerm">新增学期</el-button>
             </div>
-            <el-table :data="classDetail?.terms ?? []" size="small" empty-text="暂无学期">
+            <el-table :data="classDetail?.terms ?? []" size="small">
               <el-table-column prop="name" label="名称" min-width="120" />
               <el-table-column prop="start_date" label="开始日期" width="120" />
               <el-table-column prop="end_date" label="结束日期" width="120" />
@@ -346,6 +357,9 @@ onMounted(async () => {
                   <el-button link type="danger" size="small" @click="removeTerm(row)">删除</el-button>
                 </template>
               </el-table-column>
+              <template #empty>
+                <EmptyState compact title="暂无学期" description="新增学期后会显示在这里。" />
+              </template>
             </el-table>
           </div>
 
@@ -356,7 +370,7 @@ onMounted(async () => {
             <div v-if="isSuperAdmin" class="classes-page__assign">
               <el-select v-model="assignUserId" placeholder="选择教师" size="small" style="width: 200px">
                 <el-option
-                  v-for="candidate in teacherCandidates"
+                  v-for="candidate in availableTeacherCandidates"
                   :key="candidate.id"
                   :label="`${candidate.name}（${candidate.account}）`"
                   :value="candidate.id"
@@ -364,7 +378,7 @@ onMounted(async () => {
               </el-select>
               <el-button size="small" type="primary" @click="addTeacher">分配</el-button>
             </div>
-            <el-table :data="teachers" size="small" empty-text="暂无分配教师">
+            <el-table :data="teachers" size="small">
               <el-table-column prop="name" label="姓名" min-width="100" />
               <el-table-column prop="account" label="账号" min-width="120" />
               <el-table-column v-if="isSuperAdmin" label="操作" width="100">
@@ -372,6 +386,9 @@ onMounted(async () => {
                   <el-button link type="danger" size="small" @click="removeTeacher(row)">移除</el-button>
                 </template>
               </el-table-column>
+              <template #empty>
+                <EmptyState compact title="暂无分配教师" />
+              </template>
             </el-table>
           </div>
 
@@ -379,7 +396,7 @@ onMounted(async () => {
             <div class="classes-page__section-head">
               <span>班级成员</span>
             </div>
-            <el-table :data="members" size="small" empty-text="暂无成员">
+            <el-table :data="members" size="small">
               <el-table-column prop="name" label="姓名" min-width="100" />
               <el-table-column prop="account" label="账号" min-width="120" />
               <el-table-column label="角色" width="100">
@@ -392,11 +409,14 @@ onMounted(async () => {
                   </el-tag>
                 </template>
               </el-table-column>
+              <template #empty>
+                <EmptyState compact title="暂无成员" />
+              </template>
             </el-table>
           </div>
         </el-card>
         <el-card v-else shadow="never" class="classes-page__panel">
-          <EmptyState title="请选择或创建一个班级" />
+          <EmptyState compact title="请选择或创建一个班级" />
         </el-card>
       </el-col>
     </el-row>

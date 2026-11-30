@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import api from '../api'
 import { useUserStore } from '../stores/user'
 import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 
 const userStore = useUserStore()
 
@@ -13,7 +14,7 @@ const visibleRoles = computed(() =>
   isSuperAdmin.value ? ['teacher', 'admin', 'student'] : ['admin', 'student'],
 )
 
-const loading = ref(false)
+const loading = ref(true)
 const saving = ref(false)
 const matrix = ref(null)
 const activeRole = ref(isSuperAdmin.value ? 'teacher' : 'admin')
@@ -122,7 +123,7 @@ onMounted(fetchMatrix)
           <template #default="{ row }">
             <el-switch
               :model-value="row.allowed"
-              :disabled="saving"
+              :disabled="saving || row.hard_locked"
               @update:model-value="(value) => updateRoleField(row, 'allowed', value)"
             />
           </template>
@@ -171,6 +172,9 @@ onMounted(fetchMatrix)
             <span v-else class="status-tag status-tag--neutral">默认</span>
           </template>
         </el-table-column>
+        <template #empty>
+          <EmptyState compact title="暂无可配置权限" description="权限目录加载后会显示在这里。" />
+        </template>
       </el-table>
     </div>
   </div>

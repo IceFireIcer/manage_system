@@ -12,10 +12,9 @@ from app.class_scope import (
     allowed_class_ids,
     can_access_class,
     class_display_name,
-    is_super_admin,
 )
 from app.database import get_db
-from app.deps import CurrentClassId, CurrentUser, require_permission
+from app.deps import CurrentClassId, CurrentUser, effective_role, require_permission
 from app.models import Class, ClassMembership, ClassTerm, User
 from app.operation_log import record_operation, user_label
 from app.schemas_classes import (
@@ -37,6 +36,7 @@ router = APIRouter(prefix="/api/v1/classes", tags=["classes"])
 CLASS_NOT_FOUND = "班级不存在或无权访问"
 TERM_NOT_FOUND = "学期不存在或无权访问"
 ActiveClassUser = Annotated[User, Depends(require_permission("dashboard.view"))]
+SettingsManager = Annotated[User, Depends(require_permission("settings.manage"))]
 
 
 def _get_class(db: Session, class_id: int) -> Class:
@@ -47,7 +47,7 @@ def _get_class(db: Session, class_id: int) -> Class:
 
 
 def _require_super_admin(current_user: User) -> None:
-    if not is_super_admin(current_user):
+    if effective_role(current_user) != "super_admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="仅超级管理员可执行此操作"
         )
@@ -148,7 +148,7 @@ def get_active_class(
 def get_class(
     class_id: int,
     db: Annotated[Session, Depends(get_db)],
-    current_user: CurrentUser,
+    current_user: SettingsManager,
 ) -> ClassDetailOut:
     _require_access(db, current_user, class_id)
     obj = _get_class(db, class_id)
@@ -167,7 +167,7 @@ def update_class(
     class_id: int,
     payload: ClassUpdate,
     db: Annotated[Session, Depends(get_db)],
-    current_user: CurrentUser,
+    current_user: SettingsManager,
 ) -> ClassOut:
     _require_access(db, current_user, class_id)
     obj = _get_class(db, class_id)
@@ -219,7 +219,7 @@ def update_class(
 def delete_class(
     class_id: int,
     db: Annotated[Session, Depends(get_db)],
-    current_user: CurrentUser,
+    current_user: SettingsManager,
 ) -> dict[str, str]:
     _require_super_admin(current_user)
     obj = _get_class(db, class_id)
@@ -250,7 +250,7 @@ def delete_class(
 def list_terms(
     class_id: int,
     db: Annotated[Session, Depends(get_db)],
-    current_user: CurrentUser,
+    current_user: SettingsManager,
 ) -> list[ClassTermOut]:
     _require_access(db, current_user, class_id)
     rows = db.scalars(
@@ -266,7 +266,7 @@ def create_term(
     class_id: int,
     payload: ClassTermCreate,
     db: Annotated[Session, Depends(get_db)],
-    current_user: CurrentUser,
+    current_user: SettingsManager,
 ) -> ClassTermOut:
     _require_access(db, current_user, class_id)
     _get_class(db, class_id)
@@ -311,18 +311,19 @@ def update_term(
     term_id: int,
     payload: ClassTermUpdate,
     db: Annotated[Session, Depends(get_db)],
-    current_user: CurrentUser,
+    current_user: SettingsManager,
 ) -> ClassTermOut:
     _require_access(db, current_user, class_id)
     obj = db.get(ClassTerm, term_id)
     if obj is None or obj.class_id != class_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=TERM_NOT_FOUND)
     before = _term_snapshot(obj)
+    fields_set = payload.model_fields_set
     if payload.name is not None and payload.name.strip() != obj.name:
         obj.name = payload.name.strip()
-    if payload.start_date is not None:
+    if "start_date" in fields_set:
         obj.start_date = payload.start_date
-    if payload.end_date is not None:
+    if "end_date" in fields_set:
         obj.end_date = payload.end_date
     if payload.status is not None and payload.status != obj.status:
         obj.status = payload.status
@@ -352,7 +353,7 @@ def delete_term(
     class_id: int,
     term_id: int,
     db: Annotated[Session, Depends(get_db)],
-    current_user: CurrentUser,
+    current_user: SettingsManager,
 ) -> dict[str, str]:
     _require_access(db, current_user, class_id)
     obj = db.get(ClassTerm, term_id)
@@ -379,7 +380,7 @@ def delete_term(
 def list_class_teachers(
     class_id: int,
     db: Annotated[Session, Depends(get_db)],
-    current_user: CurrentUser,
+    current_user: SettingsManager,
 ) -> list[ClassTeacherOut]:
     _require_access(db, current_user, class_id)
     rows = db.execute(
@@ -399,7 +400,7 @@ def assign_teacher(
     class_id: int,
     payload: TeacherAssignRequest,
     db: Annotated[Session, Depends(get_db)],
-    current_user: CurrentUser,
+    current_user: SettingsManager,
 ) -> list[ClassTeacherOut]:
     _require_super_admin(current_user)
     _get_class(db, class_id)
@@ -443,7 +444,7 @@ def remove_teacher(
     class_id: int,
     user_id: int,
     db: Annotated[Session, Depends(get_db)],
-    current_user: CurrentUser,
+    current_user: SettingsManager,
 ) -> dict[str, str]:
     _require_super_admin(current_user)
     membership = db.scalars(
@@ -474,7 +475,7 @@ def remove_teacher(
 def list_class_members(
     class_id: int,
     db: Annotated[Session, Depends(get_db)],
-    current_user: CurrentUser,
+    current_user: SettingsManager,
 ) -> list[ClassMemberOut]:
     _require_access(db, current_user, class_id)
     rows = db.scalars(

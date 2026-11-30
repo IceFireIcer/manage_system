@@ -49,8 +49,9 @@ const items = ref([])
 const total = ref(0)
 const page = ref(1)
 const statusFilter = ref('')
-const listLoading = ref(false)
+const listLoading = ref(true)
 const listError = ref('')
+const loaded = ref(false)
 const handlingId = ref(null)
 const convertingId = ref(null)
 
@@ -112,6 +113,7 @@ async function loadList() {
     const response = await api.get('/incidents', { params })
     items.value = response.data.items
     total.value = response.data.total
+    loaded.value = true
     if (items.value.length === 0 && page.value > 1) {
       page.value = Math.max(1, Math.ceil(total.value / PAGE_SIZE))
       await loadList()
@@ -268,7 +270,10 @@ onMounted(async () => {
       :breadcrumb="['领用管理', '异常上报']"
     />
 
-    <div class="incidents__layout">
+    <div
+      class="incidents__layout"
+      :class="{ 'incidents__layout--single': !isStudent }"
+    >
       <section v-if="isStudent" class="panel incidents__panel">
         <h2 class="incidents__panel-title">提交异常单</h2>
         <el-alert
@@ -368,8 +373,10 @@ onMounted(async () => {
         />
 
         <div v-loading="listLoading" class="incidents__list">
+          <el-skeleton v-if="!loaded && listLoading" :rows="4" animated />
           <EmptyState
-            v-if="!listLoading && items.length === 0"
+            v-else-if="loaded && items.length === 0"
+            compact
             title="暂无异常单"
             :description="isStaff ? '没有符合条件的记录' : '提交后会显示在这里'"
           />
@@ -486,6 +493,10 @@ onMounted(async () => {
   grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
+}
+
+.incidents__layout--single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .incidents__panel {

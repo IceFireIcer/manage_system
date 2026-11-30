@@ -46,7 +46,7 @@ const actionOptions = computed(() =>
 )
 
 const logs = ref([])
-const loading = ref(false)
+const loading = ref(true)
 const error = ref('')
 const filterError = ref('')
 const staleError = ref(false)

@@ -244,9 +244,13 @@ def _state_from_spec(spec: PermissionSpec, role: str) -> RolePermissionState:
 
 
 def _state_from_row(row: RolePermission) -> RolePermissionState:
+    spec = PERMISSION_MAP.get(row.permission_key)
+    allowed = bool(row.allowed)
+    if spec is not None and spec.locked:
+        allowed = spec_allowed(spec, row.role)
     return RolePermissionState(
-        allowed=bool(row.allowed),
-        default_enabled=bool(row.default_enabled) and bool(row.allowed),
+        allowed=allowed,
+        default_enabled=bool(row.default_enabled) and allowed,
         toggleable_by_teacher=(
             bool(row.toggleable_by_teacher) and not bool(row.locked)
         ),
@@ -470,7 +474,7 @@ def update_role_permission(
         raise PermissionUpdateError(f"权限项 {key} 为系统锁定项，不可解除锁定", forbidden=True)
     if spec.locked:
         locked = True
-    effective_allowed = bool(allowed)
+    effective_allowed = spec_allowed(spec, role) if spec.locked else bool(allowed)
     effective_default = bool(default_enabled) and effective_allowed
     effective_toggleable = (
         bool(toggleable_by_teacher)

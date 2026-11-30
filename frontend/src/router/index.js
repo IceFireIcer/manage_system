@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useUserStore } from '../stores/user'
 
 const Layout = () => import('../views/Layout.vue')
-const SettingsPlaceholder = () => import('../views/SettingsPlaceholder.vue')
+
 
 const routes = [
   {
@@ -82,7 +82,8 @@ const routes = [
         name: 'footprint',
         component: () => import('../views/MyFootprint.vue'),
         meta: {
-          title: '我的领用记录',
+          title: '我的消耗足迹',
+          permission: 'record.view',
           nav: { group: 'requisition', icon: 'DataLine', order: 4 },
         },
       },
@@ -204,13 +205,7 @@ const routes = [
       },
       {
         path: 'settings/prompts',
-        name: 'settings-prompts',
-        component: SettingsPlaceholder,
-        meta: {
-          title: 'AI 指令与工具',
-          permission: 'llm.manage',
-          nav: { group: 'settings', icon: 'ChatDotRound', order: 5 },
-        },
+        redirect: '/settings/llm',
       },
       {
         path: 'settings/system',

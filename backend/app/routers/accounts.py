@@ -36,6 +36,7 @@ router = APIRouter(prefix="/api/v1/accounts", tags=["accounts"])
 AccountManager = Annotated[User, Depends(require_permission("account.manage"))]
 ALLOWED_STATUSES = ("enabled", "disabled")
 TEACHER_MANAGEABLE_ROLES = (ROLE_ADMIN, ROLE_STUDENT)
+ADMIN_MANAGEABLE_ROLES = (ROLE_STUDENT,)
 ROLE_PRIORITY = (ROLE_SUPER_ADMIN, ROLE_TEACHER, ROLE_ADMIN, ROLE_STUDENT)
 
 
@@ -107,6 +108,12 @@ def _get_manageable(
                 status_code=status.HTTP_404_NOT_FOUND, detail="账号不存在"
             )
         return user
+    if actor_role == ROLE_ADMIN:
+        if user.class_id != actor_class_id or user.role not in ADMIN_MANAGEABLE_ROLES:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="账号不存在"
+            )
+        return user
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限访问")
 
 
@@ -159,10 +166,15 @@ def create_account(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="教师只能创建本班学生或班委账号",
         )
-    if actor_role not in (ROLE_SUPER_ADMIN, ROLE_TEACHER):
+    if actor_role == ROLE_ADMIN and target_role not in ADMIN_MANAGEABLE_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="班委只能创建本班学生账号",
+        )
+    if actor_role not in (ROLE_SUPER_ADMIN, ROLE_TEACHER, ROLE_ADMIN):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限访问")
 
-    if actor_role == ROLE_TEACHER:
+    if actor_role in (ROLE_TEACHER, ROLE_ADMIN):
         target_class_id = class_id
     else:
         target_class_id = payload.class_id if payload.class_id is not None else class_id
@@ -239,7 +251,7 @@ def update_account(
             user.name = name
             changed = True
     if payload.class_id is not None and payload.class_id != user.class_id:
-        if actor_role == ROLE_TEACHER and payload.class_id != class_id:
+        if actor_role in (ROLE_TEACHER, ROLE_ADMIN) and payload.class_id != class_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="只能将账号分配到本班"
             )
@@ -361,6 +373,10 @@ def set_account_roles(
 ) -> AccountItemOut:
     actor_role = effective_role(manager)
     user = _get_manageable(db, actor_role, class_id, user_id)
+    if actor_role == ROLE_ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="班委不能修改角色"
+        )
     desired = {role for role in payload.roles if role}
     if not desired:
         raise HTTPException(
@@ -427,6 +443,10 @@ def assign_account_class(
 ) -> AccountItemOut:
     actor_role = effective_role(manager)
     user = _get_manageable(db, actor_role, class_id, user_id)
+    if actor_role == ROLE_ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="班委不能调整账号班级"
+        )
     if actor_role == ROLE_TEACHER and payload.class_id != class_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="只能分配到本班"

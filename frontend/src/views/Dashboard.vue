@@ -23,6 +23,14 @@ const alertsStore = useAlertsStore()
 const activeRole = computed(() => userStore.activeRole ?? userStore.user?.role)
 const isStudent = computed(() => activeRole.value === 'student')
 const isStaff = computed(() => ['super_admin', 'teacher', 'admin'].includes(activeRole.value))
+const canViewInventory = computed(() => userStore.hasPermission('inventory.view'))
+const canViewRecords = computed(() => userStore.hasPermission('record.view'))
+const canViewRestock = computed(() => userStore.hasPermission('restock.view'))
+const canViewCourses = computed(() => userStore.hasPermission('course.view'))
+const canViewConsumption = computed(() => userStore.hasPermission('consumption.view'))
+const canViewLogs = computed(() => userStore.hasPermission('log.view'))
+const canViewConsumables = computed(() => userStore.hasPermission('consumable.view'))
+const canManageAlerts = computed(() => userStore.hasPermission('inventory.manage'))
 
 const loading = ref(true)
 const refreshing = ref(false)
@@ -110,7 +118,11 @@ const maxSignalUnit = computed(() =>
 const stats = computed(() => {
   if (isStudent.value) {
     return [
-      { label: '我的领用笔数', value: records.value.total ?? 0, path: '/records' },
+      {
+        label: '我的领用笔数',
+        value: records.value.total ?? 0,
+        path: canViewRecords.value ? '/records' : null,
+      },
       { label: '可领用耗材', value: availableConsumables.value.length },
       { label: '班级缺货', value: outCount.value, tone: 'danger' },
       { label: '班级低库存', value: lowOnlyCount.value, tone: 'warning' },
@@ -120,14 +132,14 @@ const stats = computed(() => {
     {
       label: '耗材总类数',
       value: summary.value?.total_kinds ?? items.value.length,
-      path: '/overview',
+      path: canViewInventory.value ? '/overview' : null,
     },
     { label: '缺货', value: outCount.value, tone: 'danger' },
     { label: '低库存', value: lowOnlyCount.value, tone: 'warning' },
     {
       label: '今日领用',
       value: summary.value?.today_requisitions ?? 0,
-      path: '/records',
+      path: canViewRecords.value ? '/records' : null,
     },
   ]
 })
@@ -136,17 +148,25 @@ const quickActions = computed(() => {
   if (isStudent.value) {
     return [
       { label: '登记领用', icon: Plus, path: '/requisition' },
-      { label: '我的领用记录', icon: Document, path: '/records' },
-      { label: '库存概览', icon: Box, path: '/overview' },
+      ...(canViewRecords.value
+        ? [{ label: '我的领用记录', icon: Document, path: '/records' }]
+        : []),
+      ...(canViewInventory.value
+        ? [{ label: '库存概览', icon: Box, path: '/overview' }]
+        : []),
     ]
   }
-  const actions = [
-    { label: '登记领用', icon: Plus, path: '/requisition' },
-    { label: '补货建议', icon: TrendCharts, path: '/restock' },
-    { label: '领用记录', icon: Document, path: '/records' },
-    { label: '消耗统计', icon: TrendCharts, path: '/consumption' },
-  ]
-  if (userStore.hasPermission('consumable.manage')) {
+  const actions = [{ label: '登记领用', icon: Plus, path: '/requisition' }]
+  if (canViewRestock.value) {
+    actions.push({ label: '补货建议', icon: TrendCharts, path: '/restock' })
+  }
+  if (canViewRecords.value) {
+    actions.push({ label: '领用记录', icon: Document, path: '/records' })
+  }
+  if (canViewConsumption.value) {
+    actions.push({ label: '消耗统计', icon: TrendCharts, path: '/consumption' })
+  }
+  if (canViewConsumables.value) {
     actions.push({ label: '耗材档案', icon: Box, path: '/consumables' })
   }
   if (userStore.hasPermission('account.manage')) {
@@ -244,34 +264,51 @@ async function loadData({ silent = false } = {}) {
   refreshing.value = true
   errorKeys.value = []
 
-  const requests = [
-    { key: 'overview', request: api.get('/inventory/overview') },
-    {
+  const requests = []
+  if (canViewInventory.value) {
+    requests.push({ key: 'overview', request: api.get('/inventory/overview') })
+  }
+  if (canViewRecords.value) {
+    requests.push({
       key: 'records',
       request: api.get('/requisitions', { params: { page: 1, page_size: 5 } }),
-    },
-  ]
+    })
+  }
 
   if (isStaff.value) {
-    requests.push(
-      { key: 'suggestions', request: api.get('/inventory/suggestions') },
-      { key: 'risks', request: api.get('/courses/risk', { params: { days: 14 } }) },
-      {
+    if (canViewRestock.value) {
+      requests.push({
+        key: 'suggestions',
+        request: api.get('/inventory/suggestions'),
+      })
+    }
+    if (canViewCourses.value) {
+      requests.push({
+        key: 'risks',
+        request: api.get('/courses/risk', { params: { days: 14 } }),
+      })
+    }
+    if (canViewConsumption.value) {
+      requests.push({
         key: 'consumption',
         request: api.get('/consumption/summary', { params: { window: 7 } }),
-      },
-      {
+      })
+    }
+    if (canViewRecords.value) {
+      requests.push({
         key: 'classSignals',
         request: api.get('/requisitions/class-signals', {
           params: { window: 7 },
         }),
-      },
-      {
+      })
+    }
+    if (canViewLogs.value) {
+      requests.push({
         key: 'logs',
         request: api.get('/logs', { params: { page: 1, page_size: 5 } }),
-      },
-    )
-  } else {
+      })
+    }
+  } else if (canViewConsumables.value) {
     requests.push({
       key: 'consumables',
       request: api.get('/consumables', { params: { status: 'enabled' } }),
@@ -280,7 +317,9 @@ async function loadData({ silent = false } = {}) {
 
   const [results] = await Promise.all([
     Promise.allSettled(requests.map((item) => item.request)),
-    isStaff.value ? alertsStore.fetch({ silent: true }) : Promise.resolve(),
+    canManageAlerts.value
+      ? alertsStore.fetch({ silent: true })
+      : Promise.resolve(),
   ])
 
   const failed = []
@@ -345,7 +384,7 @@ onMounted(() => loadData())
 
     <div class="dashboard__grid">
       <div class="dashboard__main">
-        <section v-if="isStaff" class="panel dashboard__section">
+        <section v-if="canViewCourses" class="panel dashboard__section">
           <header class="dashboard__section-head">
             <h2 class="dashboard__section-title">下节课缺料风险</h2>
             <el-button link type="primary" @click="go('/courses')">全部</el-button>
@@ -369,10 +408,10 @@ onMounted(() => loadData())
               </button>
             </li>
           </ul>
-          <EmptyState v-else title="暂无课程缺料风险" />
+          <EmptyState v-else-if="!loading" compact title="暂无课程缺料风险" />
         </section>
 
-        <section v-if="isStaff" class="panel dashboard__section">
+        <section v-if="canManageAlerts" class="panel dashboard__section">
           <header class="dashboard__section-head">
             <div class="dashboard__section-heading">
               <h2 class="dashboard__section-title">待处理提醒</h2>
@@ -398,10 +437,10 @@ onMounted(() => loadData())
               </span>
             </li>
           </ul>
-          <EmptyState v-else title="当前没有待处理提醒" />
+          <EmptyState v-else-if="!loading" compact title="当前没有待处理提醒" />
         </section>
 
-        <section v-if="isStaff" class="panel dashboard__section">
+        <section v-if="canViewRestock" class="panel dashboard__section">
           <header class="dashboard__section-head">
             <h2 class="dashboard__section-title">补货建议</h2>
             <el-button link type="primary" @click="go('/restock')">全部</el-button>
@@ -419,10 +458,10 @@ onMounted(() => loadData())
               </span>
             </li>
           </ul>
-          <EmptyState v-else title="当前没有补货建议" />
+          <EmptyState v-else-if="!loading" compact title="当前没有补货建议" />
         </section>
 
-        <section v-if="isStudent" class="panel dashboard__section">
+        <section v-if="isStudent && canViewConsumables" class="panel dashboard__section">
           <header class="dashboard__section-head">
             <h2 class="dashboard__section-title">可领用耗材</h2>
             <el-button link type="primary" @click="go('/overview')">总览</el-button>
@@ -441,10 +480,10 @@ onMounted(() => loadData())
               </span>
             </button>
           </div>
-          <EmptyState v-else title="当前没有可领用耗材" />
+          <EmptyState v-else-if="!loading" compact title="当前没有可领用耗材" />
         </section>
 
-        <section class="panel dashboard__section">
+        <section v-if="canViewRecords" class="panel dashboard__section">
           <header class="dashboard__section-head">
             <h2 class="dashboard__section-title">最近领用</h2>
             <el-button link type="primary" @click="go('/records')">全部</el-button>
@@ -470,12 +509,12 @@ onMounted(() => loadData())
               </span>
             </li>
           </ul>
-          <EmptyState v-else title="暂无领用记录" />
+          <EmptyState v-else-if="!loading" compact title="暂无领用记录" />
         </section>
       </div>
 
       <aside class="dashboard__side">
-        <section v-if="isStaff" class="panel dashboard__section">
+        <section v-if="canViewConsumption" class="panel dashboard__section">
           <header class="dashboard__section-head">
             <h2 class="dashboard__section-title">近 7 天消耗</h2>
           </header>
@@ -493,10 +532,10 @@ onMounted(() => loadData())
               <span class="dashboard__trend-value">{{ unit.net_quantity }}</span>
             </div>
           </div>
-          <EmptyState v-else title="近 7 天暂无消耗" />
+          <EmptyState v-else-if="!loading" compact title="近 7 天暂无消耗" />
         </section>
 
-        <section v-if="isStaff" class="panel dashboard__section">
+        <section v-if="canViewConsumption && canViewRecords" class="panel dashboard__section">
           <header class="dashboard__section-head">
             <h2 class="dashboard__section-title">班级消耗趋势</h2>
             <span
@@ -540,11 +579,11 @@ onMounted(() => loadData())
               </div>
             </div>
           </template>
-          <EmptyState v-else-if="classSignals" title="参与人数不足" />
-          <EmptyState v-else title="班级消耗趋势暂不可用" />
+          <EmptyState v-else-if="classSignals" compact title="参与人数不足" />
+          <EmptyState v-else-if="!loading" compact title="班级消耗趋势暂不可用" />
         </section>
 
-        <section v-if="isStaff" class="panel dashboard__section">
+        <section v-if="canViewLogs" class="panel dashboard__section">
           <header class="dashboard__section-head">
             <h2 class="dashboard__section-title">最近操作</h2>
             <el-button link type="primary" @click="go('/logs')">全部</el-button>
@@ -558,7 +597,7 @@ onMounted(() => loadData())
               <span class="dashboard__row-meta">{{ formatTime(row.created_at) }}</span>
             </li>
           </ul>
-          <EmptyState v-else title="暂无操作记录" />
+          <EmptyState v-else-if="!loading" compact title="暂无操作记录" />
         </section>
 
         <section class="panel dashboard__section">

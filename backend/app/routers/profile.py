@@ -13,11 +13,12 @@ from app.business_time import now as business_now
 from app.class_scope import (
     CLASS_COMMITTEE_ROLES,
     ROLE_STUDENT,
+    active_class_id,
     can_access_class,
     class_display_name,
 )
 from app.database import get_db
-from app.deps import CurrentUser, require_permission
+from app.deps import CurrentUser, effective_role, require_permission
 from app.models import User, UserProfile
 from app.operation_log import record_operation, user_label
 
@@ -135,13 +136,14 @@ def _get_or_create_profile(db: Session, user: User) -> UserProfile:
 
 
 def _to_out(db: Session, user: User, profile: UserProfile) -> ProfileOut:
+    current_class_id = active_class_id(user)
     return ProfileOut(
         id=user.id,
         account=user.account,
         name=user.name,
-        role=user.role,
-        class_id=user.class_id,
-        class_name=class_display_name(db, user.class_id),
+        role=effective_role(user),
+        class_id=current_class_id,
+        class_name=class_display_name(db, current_class_id),
         employee_no=profile.employee_no,
         student_no=profile.student_no,
         phone=profile.phone,

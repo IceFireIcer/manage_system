@@ -20,8 +20,8 @@ const isLoggedIn = computed(() => userStore.isLoggedIn)
     <h1 id="not-found-title" class="exception__title">页面不存在</h1>
     <p class="exception__desc">你访问的地址不存在或已被移除，请检查链接是否正确。</p>
     <div class="exception__actions">
-      <el-button v-if="isLoggedIn" type="primary" @click="router.push('/overview')">
-        返回库存概览
+      <el-button v-if="isLoggedIn" type="primary" @click="router.push('/dashboard')">
+        返回首页
       </el-button>
       <el-button v-else type="primary" @click="router.push('/login')">去登录</el-button>
     </div>

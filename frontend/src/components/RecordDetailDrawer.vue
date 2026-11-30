@@ -62,6 +62,9 @@ const isStaff = computed(() =>
 
 const isStudent = computed(() => userStore.user?.role === 'student')
 
+const canApprove = computed(() => userStore.hasPermission('requisition.approve'))
+const canCreate = computed(() => userStore.hasPermission('requisition.create'))
+
 const canOperate = computed(
   () => detail.value?.type === 'normal' && detail.value?.status === 'active',
 )
@@ -426,23 +429,23 @@ onBeforeUnmount(() => {
     <template #footer>
       <div class="record-drawer__footer">
         <el-button
-          v-if="canOperate && detail.returnable_quantity > 0"
+          v-if="canCreate && canOperate && detail.returnable_quantity > 0"
           @click="handleReturn"
         >
           实物退库
         </el-button>
         <el-button
-          v-if="isStaff && canOperate && detail.returnable_quantity > 0"
+          v-if="canApprove && canOperate && detail.returnable_quantity > 0"
           type="warning"
           plain
           @click="handleScrap"
         >
           登记报损
         </el-button>
-        <el-button v-if="isStudent && canOperate" @click="handleCorrect">
+        <el-button v-if="canCreate && canOperate" @click="handleCorrect">
           申请纠错
         </el-button>
-        <el-button v-if="isStaff && canOperate" type="danger" @click="handleReverse">
+        <el-button v-if="canApprove && canOperate" type="danger" @click="handleReverse">
           红冲并更正
         </el-button>
         <el-button type="primary" @click="visible = false">关闭</el-button>
